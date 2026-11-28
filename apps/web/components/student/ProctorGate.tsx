@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, ShieldCheck } from 'lucide-react';
 import { ProctorSession, ProctorState } from '@/lib/proctor';
 import { Button, Card, Notice } from '../ui';
 
@@ -32,8 +33,8 @@ export function ProctorGate({ attemptId, onStarted, children }: { attemptId: str
   const preview = (
     <video ref={videoRef} playsInline muted aria-label="Your camera preview, shown only to you"
       className={active
-        ? 'fixed bottom-4 right-4 z-40 h-24 w-32 rounded-lg border-2 border-line bg-black object-cover shadow-lg [transform:scaleX(-1)]'
-        : `w-full max-w-sm rounded-lg border border-line bg-black object-cover [transform:scaleX(-1)] ${state.stage === 'ready' || state.stage === 'preparing' ? '' : 'hidden'}`} />
+        ? 'fixed bottom-4 right-4 z-40 h-24 w-32 rounded-2xl border-2 border-line bg-black object-cover shadow-lg [transform:scaleX(-1)]'
+        : `w-full max-w-sm rounded-2xl border border-line bg-black object-cover [transform:scaleX(-1)] ${state.stage === 'ready' || state.stage === 'preparing' ? '' : 'hidden'}`} />
   );
 
   // Every fresh page load needs a new camera check and start, even when the server already has an earlier session.
@@ -41,31 +42,46 @@ export function ProctorGate({ attemptId, onStarted, children }: { attemptId: str
     const ready = state.stage === 'ready';
     const oneFace = state.faces === 1;
     return (
-      <Card title="Before you start: the proctored test window">
+      <Card title={<span className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-brand" /> Before you start: proctored test window</span>}
+        subtitle="Your camera video never leaves this device — only rule summaries are logged.">
         <div className="flex flex-col gap-4 text-sm">
-          <p>This practice drive is taken like a real online test, so the proof it adds to your profile means something.</p>
-          <ul className="list-disc pl-5">
-            <li>The test opens in <b>full screen</b>. If you leave full screen or switch tab or window, the test is hidden until you return, and it is recorded.</li>
-            <li>Pasting, right-click and the usual copy, print, save and developer shortcuts are blocked. Typing and copying your own code are fine.</li>
-            <li>Your <b>camera stays on</b>. It checks that one face is in view, that you are looking at the screen, and that no phone is visible. Use a well-lit room and sit facing the screen.</li>
-            <li><b>Your video never leaves this device and is never recorded.</b> The analysis runs in your browser. Only short rule events (for example "looked away for 5 seconds") are saved, and you can see all of them in your report.</li>
-            <li>In the code boxes, a <b>summary of how you type</b> is kept: how many keys, the biggest single insert and how even the pauses were. It is numbers only: never what you type or which keys. It is shown in your report with a plain reason, goes to a person to look at, and never lowers your marks or removes proof by itself.</li>
-            <li>Three serious events (leaving full screen or the tab, a second face, a phone, or the camera stopping) mean this drive adds no proof. You can still finish it, and you can ask your placement officer to review it. Nothing is rejected automatically.</li>
-          </ul>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-2xl border border-line bg-paper p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand">Window & Integrity Rules</p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-muted">
+                <li>Runs in <b className="text-ink">full screen</b>; switching tabs or leaving full screen pauses the test and logs an event.</li>
+                <li>Paste, right-click, and developer shortcuts are disabled during rounds.</li>
+                <li>Three serious events withhold automatic proof — you can still finish and ask your TPO to review.</li>
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-line bg-paper p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand">Privacy Guarantee</p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-muted">
+                <li><b className="text-ink">On-device camera check:</b> checks 1 face &amp; no phone locally in your browser; zero video uploaded.</li>
+                <li>In code editors, only numeric typing statistics are summarized — never keystrokes or AI-detector verdicts.</li>
+                <li>Your full integrity record is visible to you on completion.</li>
+              </ul>
+            </div>
+          </div>
+
           {unsupported && <Notice tone="warn">{unsupported}</Notice>}
           {state.error && <Notice tone="warn">{state.error}</Notice>}
+
           <div className="flex flex-col items-start gap-3">
             {preview}
             {ready && (
-              <p className={`font-semibold ${oneFace && state.cameraOk ? 'text-ink' : 'text-red-700 dark:text-red-300'}`}>
-                {!state.cameraOk ? 'The camera is not sending video.' : state.faces === 0 ? 'No face found. Face the camera.' : state.faces > 1 ? 'More than one face is visible. Only you should be in view.' : 'Camera check passed: one face found.'}
-              </p>
+              <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${oneFace && state.cameraOk ? 'border-ink/20 bg-ink text-white' : 'border-red-600/50 bg-red-600/10 text-red-700'}`}>
+                <Camera className="h-3.5 w-3.5" />
+                {!state.cameraOk ? 'Camera is not sending video.' : state.faces === 0 ? 'No face found — center yourself in frame.' : state.faces > 1 ? 'Multiple faces detected — only you should be visible.' : 'Camera check passed: 1 face detected ✓'}
+              </div>
             )}
           </div>
-          <label className="flex items-start gap-2">
-            <input type="checkbox" className="mt-1" checked={agreed} onChange={e => setAgreed(e.target.checked)} disabled={!!unsupported} />
-            <span>I agree to use my camera for this practice drive and to follow the test rules above. I can stop at any time by leaving the drive.</span>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-line bg-paper p-3.5">
+            <input type="checkbox" className="mt-0.5" checked={agreed} onChange={e => setAgreed(e.target.checked)} disabled={!!unsupported} />
+            <span className="text-xs leading-relaxed">I agree to run the on-device camera check for this practice drive and follow the rules above. I can stop anytime by leaving the drive.</span>
           </label>
+
           <div className="flex flex-wrap gap-3">
             {!ready && <Button busy={busy || state.stage === 'preparing'} disabled={!agreed || !!unsupported} onClick={check}>{state.stage === 'preparing' ? 'Starting camera…' : 'Check my camera'}</Button>}
             {ready && <Button busy={busy} disabled={!(oneFace && state.cameraOk)} onClick={begin}>Start the test in full screen</Button>}
@@ -88,17 +104,17 @@ export function ProctorGate({ attemptId, onStarted, children }: { attemptId: str
           <span className="text-muted">· {state.major} serious, {state.minor} minor</span>
         </div>
         {state.warnings.slice(-2).map(w => (
-          <div key={w.id} role="alert" className={`rounded border px-3 py-1 shadow ${w.severity === 'major' ? 'border-red-600 bg-red-600/10' : 'border-line bg-card'}`}>
+          <div key={w.id} role="alert" className={`rounded-xl border px-3 py-1.5 shadow ${w.severity === 'major' ? 'border-red-600 bg-red-600/10' : 'border-line bg-card'}`}>
             {w.label}{w.severity === 'major' ? (left > 0 ? `. ${left} more serious event${left === 1 ? '' : 's'} and this drive adds no proof.` : '. This drive will not add proof to your profile.') : '.'}
           </div>
         ))}
       </div>
       {state.blocked && (
         <div role="alertdialog" aria-modal="true" aria-label="Return to the test" className="fixed inset-0 z-50 flex items-center justify-center bg-paper p-6">
-          <div className="max-w-md text-center">
-            <h2 className="text-xl font-semibold">The test is paused</h2>
-            <p className="mt-2 text-sm">You left full screen or switched away. This was recorded. Return to full screen to see the questions again.</p>
-            <div className="mt-4"><Button onClick={() => session.returnToFullScreen()}>Return to full screen</Button></div>
+          <div className="max-w-md rounded-3xl border border-line bg-card p-8 text-center shadow-lg">
+            <h2 className="font-display text-2xl font-semibold">The test is paused</h2>
+            <p className="mt-2 text-sm text-muted">You left full screen or switched away. Return to full screen to resume seeing the questions.</p>
+            <div className="mt-5"><Button onClick={() => session.returnToFullScreen()}>Return to full screen</Button></div>
           </div>
         </div>
       )}
