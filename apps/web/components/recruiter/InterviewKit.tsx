@@ -1,15 +1,21 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Copy, Sparkles } from 'lucide-react';
 import { api, fmtDate, useAction, useApi } from '@/lib/api';
 import { GITHUB_SIGNIN, githubToken, signInWithGitHub } from '@/lib/session';
-import { Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Notice, PageHeader } from '../ui';
+import { Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Notice, PageHeader, pushToast } from '../ui';
 
 const LEVELS = ['easy', 'medium', 'hard'] as const;
 const LEVEL_HELP: Record<string, string> = {
   easy: 'What it is and why: purpose, their own role, the stack',
   medium: 'How it works: a real file or flow, the data, testing, a problem they solved',
-  hard: 'Trade-offs: alternatives, 100 times the load, security, what they would reverse',
+  hard: 'Trade-offs: alternatives, 100x load, security, what they would reverse',
+};
+const LEVEL_STYLE: Record<string, string> = {
+  easy: 'border-ink bg-ink text-white',
+  medium: 'border-accent bg-accent text-[#14162E]',
+  hard: 'border-brand bg-brand text-white',
 };
 const MAX_PDF = 3 * 1024 * 1024;
 
@@ -57,14 +63,14 @@ export function InterviewKit() {
 
   if (drives.error) return <ErrorBox error={drives.error} />;
   if (!drives.data) return <Loading />;
-  if (drives.data.drives.length === 0) return <Empty>You do not have access to any drive yet. The placement office gives access one drive at a time.</Empty>;
+  if (drives.data.drives.length === 0) return <Empty>You do not have access to any drive yet. The placement office grants access per drive.</Empty>;
 
   const candidate = cands.data?.candidates.find((c: any) => c.id === studentId)?.name ?? 'Candidate';
   const ready = !!studentId && profile.trim().length > 0 && (mode === 'paste' ? resumeText.trim().length >= 40 : !!pdf);
 
   const readPdf = (f: File | undefined) => {
     if (!f) return;
-    if (f.size > MAX_PDF) { act.setError('That PDF is larger than 3 MB. Paste the text of the Projects section instead.'); return; }
+    if (f.size > MAX_PDF) { act.setError('That PDF is larger than 3 MB. Paste the Projects section text instead.'); return; }
     const rd = new FileReader();
     rd.onload = () => { const s = String(rd.result); setPdf({ name: f.name, b64: s.slice(s.indexOf(',') + 1) }); act.setError(null); };
     rd.readAsDataURL(f);
@@ -72,57 +78,63 @@ export function InterviewKit() {
 
   const scan = async () => {
     const r = await act.run(() => api('/api/v2/recruiter/kit/scan', { body: { driveId, studentId, githubProfile: profile, resumeText: mode === 'paste' ? resumeText : '', resumePdfBase64: mode === 'pdf' ? pdf?.b64 : '', githubToken: githubToken() ?? undefined } }));
-    if (r) { setKit(r); earlier.reload(); }
+    if (r) { setKit(r); earlier.reload(); pushToast('Scanned GitHub repositories and matched resume projects.'); }
   };
 
   const generate = async (index: number) => {
     setBusyIdx(index);
     const r = await act.run(() => api(`/api/v2/recruiter/kit/${kit.id}/questions`, { body: { projectIndex: index, perLevel } }));
     setBusyIdx(null);
-    if (r) setKit((k: any) => ({ ...k, projects: k.projects.map((p: any) => (p.index === index ? { ...p, questions: r.questions } : p)) }));
+    if (r) { setKit((k: any) => ({ ...k, projects: k.projects.map((p: any) => (p.index === index ? { ...p, questions: r.questions } : p)) })); pushToast('Questions drafted.'); }
   };
   const generateAll = async () => { for (const p of kit.projects) await generate(p.index); };
   const open = async (id: string) => { const r = await act.run(() => api(`/api/v2/recruiter/kit/${id}`)); if (r) setKit(r); };
-  const copy = async () => { try { await navigator.clipboard.writeText(kitAsText(kit, candidate)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); } };
+  const copy = async () => { try { await navigator.clipboard.writeText(kitAsText(kit, candidate)); setCopied(true); pushToast('Full interview kit copied.'); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); } };
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="New" title="Project Interview Kit">Pick a candidate, paste their GitHub profile and resume. PRAMAAN reads their public projects, finds the ones the resume highlights, and drafts easy, medium and hard questions about the real code. You decide what to ask: nothing is scored.</PageHeader>
+      <PageHeader eyebrow="Grounded viva" title="Project Interview Kit">
+        Pick a candidate and provide their GitHub profile + resume. PRAMAAN inspects their public code, matches resume projects to real repos, and drafts code-grounded questions.
+      </PageHeader>
       <ErrorBox error={act.error} />
 
-      <Card title="1. Candidate and sources">
+      <Card title="1. Candidate & project sources">
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
             <Field label="Drive"><select className={inputCls} value={driveId} onChange={e => setDriveId(e.target.value)}>{drives.data.drives.map((d: any) => <option key={d.id} value={d.id}>{d.company} · {d.title}</option>)}</select></Field>
-            <Field label="Candidate" hint="Only students who are eligible or applied, and agreed to share with recruiters.">
+            <Field label="Candidate" hint="Shared, eligible or applied students only.">
               <select className={inputCls} value={studentId} onChange={e => { setStudentId(e.target.value); setKit(null); }}>
                 <option value="">Choose a candidate…</option>
                 {cands.data?.candidates.map((c: any) => <option key={c.id} value={c.id}>{c.name} · {c.branch}</option>)}
               </select>
             </Field>
-            <Field label="GitHub profile" hint="For example https://github.com/username. Only public repositories are read."><input className={inputCls} value={profile} onChange={e => setProfile(e.target.value)} placeholder="https://github.com/username" /></Field>
+            <Field label="GitHub profile" hint="Public repositories only (e.g. https://github.com/username)."><input className={inputCls} value={profile} onChange={e => setProfile(e.target.value)} placeholder="https://github.com/username" /></Field>
             <p className="text-xs text-muted">
-              {ghToken ? 'Signed in with GitHub: scans use your own GitHub request limit.' : cands.data?.githubToken === 'server' ? 'Scans use the college’s GitHub token.' : 'Not signed in with GitHub: GitHub allows very few scans an hour for everyone sharing this connection.'}
-              {!ghToken && GITHUB_SIGNIN && <> <button type="button" className="underline" onClick={async () => { act.setError(await signInWithGitHub('/recruiter/interview-kit')); }}>Sign in with GitHub</button></>}
+              {ghToken ? 'Signed in with GitHub ✓' : cands.data?.githubToken === 'server' ? 'Using server GitHub token ✓' : 'Public rate limit applies.'}
+              {!ghToken && GITHUB_SIGNIN && <> <button type="button" className="font-semibold text-brand underline" onClick={async () => { act.setError(await signInWithGitHub('/recruiter/interview-kit')); }}>Sign in with GitHub</button></>}
             </p>
           </div>
-          <div className="flex flex-col gap-3">
-            <div className="flex gap-2 text-sm" role="tablist">
-              <button type="button" role="tab" aria-selected={mode === 'paste'} onClick={() => setMode('paste')} className={`rounded-full px-3 py-1 ${mode === 'paste' ? 'bg-ink text-paper' : 'border border-line'}`}>Paste resume text</button>
-              <button type="button" role="tab" aria-selected={mode === 'pdf'} onClick={() => setMode('pdf')} className={`rounded-full px-3 py-1 ${mode === 'pdf' ? 'bg-ink text-paper' : 'border border-line'}`}>Upload PDF</button>
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
+            <div className="flex gap-1.5 text-xs" role="tablist">
+              <button type="button" role="tab" aria-selected={mode === 'paste'} onClick={() => setMode('paste')} className={`rounded-full px-3 py-1 font-semibold ${mode === 'paste' ? 'bg-ink text-white' : 'border border-line bg-white'}`}>Paste resume text</button>
+              <button type="button" role="tab" aria-selected={mode === 'pdf'} onClick={() => setMode('pdf')} className={`rounded-full px-3 py-1 font-semibold ${mode === 'pdf' ? 'bg-ink text-white' : 'border border-line bg-white'}`}>Upload PDF</button>
             </div>
             {mode === 'paste'
-              ? <Field label="Resume" hint="The whole resume, or just its Projects section."><textarea className={inputCls} rows={11} value={resumeText} onChange={e => setResumeText(e.target.value)} spellCheck={false} placeholder={'PROJECTS\nCampus Cab Share | React, Node.js, MongoDB\n• Ride-sharing app for students…'} /></Field>
-              : <Field label="Resume PDF" hint="Up to 3 MB. It must contain text; a scanned picture cannot be read."><input type="file" accept="application/pdf" className={inputCls} onChange={e => readPdf(e.target.files?.[0])} />{pdf && <span className="text-xs text-muted">{pdf.name}</span>}</Field>}
+              ? <Field label="Projects section or full resume"><textarea className={inputCls} rows={9} value={resumeText} onChange={e => setResumeText(e.target.value)} spellCheck={false} placeholder={'PROJECTS\nCampus Cab Share | React, Node.js, MongoDB\n• Ride-sharing app for students…'} /></Field>
+              : <Field label="Resume PDF (<= 3 MB)"><input type="file" accept="application/pdf" className={inputCls} onChange={e => readPdf(e.target.files?.[0])} />{pdf && <span className="text-xs text-muted">{pdf.name}</span>}</Field>}
           </div>
         </div>
-        <Notice>The candidate chose to share with recruiters. Only the Projects part of the resume, with emails, phone numbers and links removed, and public code with secrets removed, is sent to the AI (Groq, then Gemini) to draft questions. The resume itself is not stored. Withdrawing sharing consent deletes the kit.</Notice>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button busy={act.busy && busyIdx === null} disabled={!ready} onClick={scan}>Scan and find projects</Button>
-          <span className="text-sm text-muted">{act.busy && busyIdx === null ? 'Reading GitHub and the resume. This can take up to a minute.' : ''}</span>
+        <div className="mt-4"><Notice>PII (emails, phone numbers) and code secrets are stripped before sending project excerpts to Groq/Gemini. Nothing is stored if consent is revoked.</Notice></div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button busy={act.busy && busyIdx === null} disabled={!ready} onClick={scan}><Sparkles className="h-4 w-4" /> Scan and match projects</Button>
+          {act.busy && busyIdx === null && <span className="text-xs text-muted">Inspecting GitHub repositories and READMEs…</span>}
         </div>
         {earlier.data?.kits?.length > 0 && (
-          <p className="mt-3 text-sm text-muted">Earlier for this candidate: {earlier.data.kits.map((k: any) => <button key={k.id} type="button" className="mr-3 underline" onClick={() => open(k.id)}>{k.github} · {fmtDate(k.createdAt)}</button>)}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span>Previous scans:</span>
+            {earlier.data.kits.map((k: any) => <button key={k.id} type="button" className="rounded-full border border-line bg-paper px-2.5 py-0.5 font-semibold text-ink hover:border-brand" onClick={() => open(k.id)}>{k.github} · {fmtDate(k.createdAt)}</button>)}
+          </div>
         )}
       </Card>
 
@@ -135,30 +147,37 @@ function Result({ kit, perLevel, setPerLevel, generate, generateAll, busyIdx, bu
   const g = kit.github;
   return (
     <>
-      <Card title="2. What was found on GitHub">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="text-sm">
-            <p><b>{g.name ?? g.login}</b> <span className="text-muted">@{g.login}</span> · {g.publicRepos} public repositories · {g.followers} followers</p>
-            {g.bio && <p className="text-muted">{g.bio}</p>}
-            <p className="mt-2">Name on GitHub {g.nameCheck === 'same' ? <b>matches</b> : g.nameCheck === 'different' ? <b className="text-red-700 dark:text-red-300">does not match</b> : <b>is not shown</b>} the candidate’s name ({g.candidateName}). Check this is the right person.</p>
-            <p className="mt-1 text-muted">Read in depth: {kit.scan.reposDeep} of {kit.scan.reposTotal} repositories{g.forks ? ` · ${g.forks} are forks` : ''}.</p>
+      <Card title="2. GitHub profile snapshot">
+        <div className="grid gap-4 sm:grid-cols-2 text-sm">
+          <div className="rounded-2xl border border-line bg-paper p-4">
+            <p className="font-semibold">{g.name ?? g.login} <span className="font-normal text-muted">@{g.login} · {g.publicRepos} repos</span></p>
+            {g.bio && <p className="mt-1 text-xs text-muted">{g.bio}</p>}
+            <p className="mt-2 text-xs">Name check: {g.nameCheck === 'same' ? <span className="font-semibold text-ink">Matches candidate ✓</span> : g.nameCheck === 'different' ? <span className="font-semibold text-red-700">Differs from {g.candidateName}</span> : <span className="text-muted">Not listed</span>}</p>
+            <p className="mt-1 text-xs text-muted">Deep-scanned {kit.scan.reposDeep} of {kit.scan.reposTotal} repositories{g.forks ? ` · ${g.forks} forks` : ''}.</p>
           </div>
-          <div className="text-sm">
-            <p className="font-semibold">Main languages</p>
-            <p className="text-muted">{g.topLanguages.map((l: any) => `${l.name} (${l.repos})`).join(', ') || 'None listed'}</p>
+          <div className="rounded-2xl border border-line bg-paper p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-brand">Top Languages</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {g.topLanguages.length === 0 ? <span className="text-xs text-muted">None listed</span> : g.topLanguages.map((l: any) => (
+                <span key={l.name} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-medium">{l.name} ({l.repos})</span>
+              ))}
+            </div>
           </div>
         </div>
-        {kit.scan.rateLimited && <div className="mt-3"><Notice tone="warn">GitHub’s request limit stopped part of the scan, so some projects were read less deeply. Sign in with GitHub for a higher limit, or try again later.</Notice></div>}
-        {g.truncated && <p className="mt-2 text-xs text-muted">Only the 200 most recently updated repositories were listed.</p>}
+        {kit.scan.rateLimited && <div className="mt-3"><Notice tone="warn">GitHub API limit truncated part of the scan. Sign in with GitHub for higher quota.</Notice></div>}
       </Card>
 
-      <Card title="3. Highlighted projects and their questions" actions={
-        <span className="flex flex-wrap items-center gap-2 text-sm">
-          <label className="flex items-center gap-1">Questions per level <select className="rounded border border-line bg-paper px-1" value={perLevel} onChange={e => setPerLevel(Number(e.target.value))}>{[1, 2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label>
-          <Button busy={busy} onClick={generateAll}>Draft questions for all</Button>
-          <Button kind="secondary" onClick={copy}>{copied ? 'Copied' : 'Copy everything'}</Button>
-        </span>}>
-        <p className="mb-3 text-xs text-muted">Projects were read from the resume {kit.extraction && kit.extraction !== 'rules' ? `by the AI (${kit.extraction})` : 'with simple rules, because the AI was not available'}. Ignore any project you do not want to ask about.</p>
+      <Card
+        title="3. Projects & tailored viva questions"
+        actions={
+          <span className="flex flex-wrap items-center gap-2 text-xs">
+            <label className="flex items-center gap-1.5 font-semibold">Per level: <select className={`${inputCls} py-1 text-xs`} value={perLevel} onChange={e => setPerLevel(Number(e.target.value))}>{[1, 2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label>
+            <Button size="sm" busy={busy} onClick={generateAll}>Draft all</Button>
+            <Button kind="secondary" size="sm" onClick={copy}><Copy className="h-3.5 w-3.5" /> {copied ? 'Copied' : 'Copy kit'}</Button>
+          </span>
+        }
+      >
+        <p className="mb-4 text-xs text-muted">Extracted by {kit.extraction && kit.extraction !== 'rules' ? kit.extraction : 'deterministic rules'}. Questions are suggestions — nothing is auto-scored.</p>
         <div className="flex flex-col gap-5">
           {kit.projects.map((p: any) => <Project key={p.index} p={p} generate={generate} busy={busyIdx === p.index} />)}
         </div>
@@ -171,52 +190,64 @@ function Project({ p, generate, busy }: { p: any; generate: (i: number) => void;
   const [level, setLevel] = useState<(typeof LEVELS)[number]>('easy');
   const tone = p.status === 'matched' ? 'success' : p.status === 'possible' ? 'info' : 'warn';
   const qs: Q[] = p.questions?.items ?? [];
+
   return (
-    <div className="rounded-2xl border border-line p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="font-display text-lg font-semibold">{p.name}</h3>
-          {p.summary && <p className="text-sm text-muted">{p.summary}</p>}
-          {p.tech.length > 0 && <p className="mt-1 text-xs text-muted">Resume says: {p.tech.join(', ')}</p>}
+    <div className="rounded-3xl border border-line bg-paper p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-xl font-medium">{p.name}</h3>
+          {p.summary && <p className="mt-1 text-sm text-muted">{p.summary}</p>}
+          {p.tech.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {p.tech.map((t: string) => <span key={t} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px] font-medium">{t}</span>)}
+            </div>
+          )}
         </div>
-        <Button kind={p.questions ? 'secondary' : 'primary'} busy={busy} onClick={() => generate(p.index)}>{p.questions ? 'Draft again' : 'Draft questions'}</Button>
+        <Button kind={p.questions ? 'secondary' : 'primary'} size="sm" busy={busy} onClick={() => generate(p.index)}>{p.questions ? 'Re-draft questions' : 'Draft questions'}</Button>
       </div>
 
-      <div className="mt-3"><Notice tone={tone as any}>
-        {p.match ? (
-          <>
-            <b>{p.status === 'matched' ? 'Found on GitHub' : 'Possible match, confirm with the candidate'}:</b> <a className="underline" href={p.match.url} target="_blank" rel="noreferrer noopener">{p.match.repo}</a>
-            {p.match.fork ? ' (a fork)' : ''} · {p.match.language ?? 'language not listed'} · {p.match.stars} stars · updated {fmtDate(p.match.pushedAt)}
-            <ul className="mt-1 list-disc pl-5">{p.match.reasons.map((r: string, i: number) => <li key={i}>{r}</li>)}</ul>
-            <p className="mt-1 text-xs">Read: {p.scanned.files} files{p.scanned.hasTests ? ' · has tests' : ' · no tests found'}{p.scanned.hasCI ? ' · automated checks' : ''}{p.scanned.hasDocker ? ' · Docker' : ''}{p.scanned.commits ? ` · the candidate wrote ${p.scanned.commits.byCandidate} of the latest ${p.scanned.commits.seen} commits` : ''}.</p>
-          </>
-        ) : (
-          <><b>No matching public repository found.</b> It may be private, kept in another account, or named differently. This is not a finding about the candidate: ask them to show it. The questions below come from the resume only.</>
-        )}
-      </Notice></div>
+      <div className="mt-3">
+        <Notice tone={tone as any}>
+          {p.match ? (
+            <>
+              <b>{p.status === 'matched' ? 'Verified repo match:' : 'Possible match:'}</b> <a className="font-semibold underline" href={p.match.url} target="_blank" rel="noreferrer noopener">{p.match.repo}</a>
+              {p.match.fork ? ' (fork)' : ''} · {p.match.language ?? 'unknown'} · {p.match.stars} ★ · updated {fmtDate(p.match.pushedAt)}
+              <ul className="mt-1 list-disc pl-5 text-xs">{p.match.reasons.map((r: string, i: number) => <li key={i}>{r}</li>)}</ul>
+              <p className="mt-1 text-xs">{p.scanned.files} files{p.scanned.hasTests ? ' · tests ✓' : ''}{p.scanned.hasCI ? ' · CI ✓' : ''}{p.scanned.hasDocker ? ' · Docker ✓' : ''}{p.scanned.commits ? ` · ${p.scanned.commits.byCandidate}/${p.scanned.commits.seen} candidate commits` : ''}.</p>
+            </>
+          ) : (
+            <><b>No matching public repo found.</b> Ask candidate to walk through private repo or code directly. Questions below draw from resume claims.</>
+          )}
+        </Notice>
+      </div>
 
       {p.questions && (
         <div className="mt-4">
           <div className="flex flex-wrap items-center gap-2" role="tablist">
-            {LEVELS.map(l => <button key={l} type="button" role="tab" aria-selected={level === l} onClick={() => setLevel(l)} className={`rounded-full px-3 py-1 text-sm capitalize ${level === l ? 'bg-ink text-paper' : 'border border-line'}`}>{l} ({qs.filter(q => q.level === l).length})</button>)}
+            {LEVELS.map(l => (
+              <button key={l} type="button" role="tab" aria-selected={level === l} onClick={() => setLevel(l)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition ${level === l ? LEVEL_STYLE[l] : 'border-line bg-white text-muted hover:text-ink'}`}>
+                {l} ({qs.filter(q => q.level === l).length})
+              </button>
+            ))}
             <span className="text-xs text-muted">{LEVEL_HELP[level]}</span>
           </div>
           <ol className="mt-3 flex flex-col gap-3">
             {qs.filter(q => q.level === level).map((q, i) => (
-              <li key={i} className="rounded-xl border border-line bg-paper p-3 text-sm">
-                <p className="font-medium">{i + 1}. {q.question}</p>
-                <p className="mt-1 text-xs text-muted">
-                  <span className="rounded border border-line px-1">{q.source === 'ai' ? 'AI draft' : 'Template'}</span>{' '}
-                  {q.evidence ? <>Based on <code className="font-mono">{q.evidence}</code></> : 'About the project as a whole'}
-                </p>
-                <details className="mt-2"><summary className="cursor-pointer text-xs font-semibold">A good answer covers, and a follow-up</summary>
-                  <ul className="mt-1 list-disc pl-5">{q.lookFor.map((l, j) => <li key={j}>{l}</li>)}</ul>
-                  {q.followUp && <p className="mt-1"><b>Follow-up:</b> {q.followUp}</p>}
+              <li key={i} className="rounded-2xl border border-line bg-white p-4 text-sm">
+                <p className="font-semibold">{i + 1}. {q.question}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span className="rounded-full border border-line bg-paper px-2 py-0.5 font-semibold">{q.source === 'ai' ? 'AI grounded' : 'Template'}</span>
+                  {q.evidence ? <span>Ref: <code className="rounded bg-paper px-1.5 py-0.5 font-mono text-[11px]">{q.evidence}</code></span> : 'Project architecture'}
+                </div>
+                <details className="mt-2.5 text-xs">
+                  <summary className="cursor-pointer font-semibold text-brand hover:underline">Strong answer signals &amp; follow-up</summary>
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted">{q.lookFor.map((l, j) => <li key={j}>{l}</li>)}</ul>
+                  {q.followUp && <p className="mt-1.5 text-ink"><b>Follow-up:</b> {q.followUp}</p>}
                 </details>
               </li>
             ))}
           </ol>
-          <p className="mt-2 text-xs text-muted">{p.questions.source === 'template' ? 'Drafted from the facts above with fixed templates, because the AI was not available.' : p.questions.source === 'mixed' ? `Drafted by the AI (${p.questions.model}); templates filled the gaps.` : `Drafted by the AI (${p.questions.model}).`} Questions are suggestions for you, not a score of the candidate.</p>
         </div>
       )}
     </div>

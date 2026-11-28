@@ -91,7 +91,8 @@ export class ProctorSession {
     } catch (e: any) {
       this.release();
       const denied = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
-      this.set({ stage: 'idle', cameraOk: false, error: denied ? 'Camera permission was refused. Allow the camera for this site and try again.' : (e?.name === 'NotFoundError' ? 'No camera was found on this device.' : `The camera check could not start: ${e?.message ?? 'unknown error'}`) });
+      const detail = e?.message || (typeof e === 'string' ? e : e?.name || 'unknown error');
+      this.set({ stage: 'idle', cameraOk: false, error: denied ? 'Camera permission was refused. Allow the camera for this site and try again.' : (e?.name === 'NotFoundError' ? 'No camera was found on this device.' : `The camera check could not start: ${detail}`) });
     }
   }
 
