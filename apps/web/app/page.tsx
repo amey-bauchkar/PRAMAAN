@@ -45,11 +45,13 @@ function PassMock() {
   );
 }
 
+const LIVE_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
 export default function HomePage() {
   return (
     <div className="overflow-x-clip">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/95">
+      <header className="sticky top-0 z-40 border-b border-line/60 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-8">
           <Link href="/" className="font-display text-3xl font-medium tracking-tight">pramaan<span className="text-brand">.</span></Link>
           <nav aria-label="Primary" className="pill-nav hidden gap-1 p-1 text-sm md:flex">
@@ -57,8 +59,13 @@ export default function HomePage() {
             <a className="rounded-full px-4 py-1.5 hover:bg-white" href="#features">Features</a>
             <a className="rounded-full px-4 py-1.5 hover:bg-white" href="#who">Who it&apos;s for</a>
           </nav>
-          <Cta href="/login" size="sm">Try the demo →</Cta>
+          <Cta href="/login" size="sm">{LIVE_DEMO ? 'Try the demo →' : 'Sign in →'}</Cta>
         </div>
+        <nav aria-label="Quick links" className="flex items-center justify-center gap-4 border-t border-line/60 px-4 py-2 text-xs font-medium text-muted md:hidden">
+          <a href="#how" className="hover:text-ink">How it works</a>
+          <a href="#features" className="hover:text-ink">Features</a>
+          <a href="#who" className="hover:text-ink">Who it&apos;s for</a>
+        </nav>
       </header>
 
       <main>
@@ -77,11 +84,15 @@ export default function HomePage() {
             </Reveal>
             <Reveal delay={240}>
               <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-                <Cta href="/login" size="md">Try the live demo →</Cta>
+                <Cta href="/login" size="md">{LIVE_DEMO ? 'Try the live demo →' : 'Sign in to campus →'}</Cta>
                 <a href="#how" className="rounded-[14px] border border-line bg-white px-7 py-[14px] text-base font-medium leading-none hover:border-brand">See how it works</a>
                 <LedgerLink />
               </div>
-              <p className="mt-4 text-center text-xs text-muted">The demo uses sample data. No real students, and no sign-up needed.</p>
+              <p className="mt-4 text-center text-xs text-muted">
+                {LIVE_DEMO
+                  ? 'The demo uses sample data. No real students, and no sign-up needed.'
+                  : 'Role-isolated workspaces for Students, Placement Officers, Recruiters & Universities.'}
+              </p>
             </Reveal>
 
             {/* Hero panel with floating product cards */}
@@ -195,7 +206,7 @@ export default function HomePage() {
               <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(rgb(255_255_255/.6)_1px,transparent_1px)] [background-size:22px_22px]" aria-hidden />
               <h2 className="relative mx-auto max-w-3xl text-5xl sm:text-7xl">See placements run on proof.</h2>
               <p className="relative mx-auto mt-6 max-w-xl text-lg text-white/90">Sign in as a student, placement officer or recruiter and look around in under a minute.</p>
-              <div className="relative mt-10 flex justify-center"><Cta href="/login" variant="light" size="md">Open the demo →</Cta></div>
+              <div className="relative mt-10 flex justify-center"><Cta href="/login" variant="light" size="md">{LIVE_DEMO ? 'Open the demo →' : 'Sign in →'}</Cta></div>
             </div>
           </Reveal>
         </section>
@@ -204,7 +215,7 @@ export default function HomePage() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-muted sm:px-8">
           <span className="font-display text-xl text-ink">pramaan<span className="text-brand">.</span></span>
-          <span>The demo uses sample data only. No real students.</span>
+          <span>{LIVE_DEMO ? 'The demo uses sample data only. No real students.' : 'Evidence-based campus placements · Privacy-first under India DPDP Act 2023.'}</span>
         </div>
       </footer>
     </div>

@@ -1,6 +1,6 @@
 # PRAMAAN v2 — Audit, Redesigned Solution & Build Plan
 
-**Date:** 16 Nov 2026 · **Status:** DRAFT for team review · **Supersedes (for scope and product decisions):** `docs/archive/blueprints/master-blueprint.md` §2–§10, `docs/archive/status/IMPLEMENTATION_PLAN.md`
+**Date:** 16 Nov 2026 (Updated **26 Nov 2026** — see **§9** for live status, evaluator audit & Phase 4 plan) · **Status:** ACTIVE — Phases 0–3 built; Phase 4 UX & Onboarding Polish next · **Supersedes (for scope and product decisions):** `docs/archive/blueprints/master-blueprint.md` §2–§10, `docs/archive/status/IMPLEMENTATION_PLAN.md`
 **Source of truth for requirements:** QUASAR 5.0 EdTech problem statement (`EDTECH.pdf`, 6 pages; referred to below as **PS p1–p6**).
 
 ---
@@ -466,3 +466,60 @@ The demo data stays synthetic (labelled, `.invalid` emails, no real person), but
 - Category-linked school-marks gap is kept on purpose so the fairness tools have a pattern to find, and stays labelled as a modelling choice.
 
 Generator: `scripts/generate-demo-seed.mjs`, name pools in `scripts/seed-data/people.mjs`. Streams for the new model are separate from the original ones. The fairness-repair test now uses a 75/75 cutoff because realistic marks make 80/80 leave almost no one eligible.
+
+---
+
+## 9. Live Build Status, Evaluator Audit & Phase 4 Plan (26 Nov 2026)
+
+### 9.1 What Is Already Built & Verified (Head `bd53d0a`)
+
+Phases 0–3 are **complete** and running live against Supabase (`VPPCOE` 140-student tenant + University of Mumbai) as well as offline (`npm run demo` with PGlite):
+
+| Area | Implemented & Verified |
+|---|---|
+| **All 4 Workspaces & 27 Modules** | Student (`10` modules), TPO/Placement Office (`14` modules), Recruiter (`3` modules), University (`2` modules). |
+| **Placement Trust Ledger** | Cryptographically signed offers (`ed25519` browser keys), append-only Merkle log (`/ledger/[orgId]`), university witness signing (`/university/witness`), and `npm run verify:ledger` CLI. |
+| **Real Auth & Invitations** | Supabase Auth email/password + GitHub OAuth sign-in, secure fragment-token invitation claim (`/claim`), restricted DB role (`pramaan_local_dev` / `pramaan_app_user`) with `NOBYPASSRLS` and forced PostgreSQL RLS. |
+| **AI & Grounded Viva** | Gemini (`gemini-3.5-flash-lite`) & Groq (`openai/gpt-oss-120b`) integration for Project Interview Kit (`/recruiter/interview-kit`), README + GitHub repo picker, and proposal-only TPO inbox (`/tpo/proposals`). |
+| **Proctored Practice Drive** | On-device MediaPipe camera check (18+ only; strictly blocked for under-18 students per DPDP Act), 30-question aptitude, 2-problem coding judge, and text interview. |
+| **Eligibility & Fairness** | Rule DSL v2, Proof Path recourse (EN/HI/MR), publish-time 4/5ths fairness simulator + automated rule repair, SD-JWT Eligibility Passes (`/verify-pass`), Open Badges 3.0 credentials (`/verify/[id]`), NAAC/NIRF CSV/XLSX exports. |
+
+### 9.2 Evaluator Audit — Flaws Found on First Walkthrough
+
+If a QUASAR 5.0 evaluator opens the live app today without reading `.local/demo-logins.md`, they immediately hit **five UX & clarity flaws**:
+
+| # | Severity | Flaw Observed by Evaluator | Root Cause |
+|---|---|---|---|
+| **E1** | **S1 (Blocker)** | **Login/Signup dead-end in live mode.** Clicking *"Try the live demo →"* on `/` opens `/login`, which shows a bare email/password form and *"Continue with GitHub"* — with **no role selector** (Student / TPO / Recruiter / University), no explanation of how to join, and no sample-role quick access. | `login/page.tsx` hides all role cards whenever `NEXT_PUBLIC_DEMO_MODE=false`. Real RBAC forbids self-assigning TPO/Recruiter roles in production, but evaluators need role-guided sign-in and sample-account quick-login in evaluation mode. |
+| **E2** | **S1 (Major)** | **Chaotic post-login Overview & Sidebar.** After signing in, TPO sees **14 flat ungrouped links** in the sidebar and **14 identical text cards** on `/tpo`. Student sees **10 flat cards** below `StudentHome`. No visual workflow order, no section headers, no pending-item counts. | `WorkspaceShell.tsx` and `Overview.tsx` render `WORKSPACES[ws].modules` as a single ungrouped `<nav>` list and a single flat `<ul>` grid. |
+| **E3** | **S2** | **No Role-Specific Home for TPO, Recruiter, or University.** Only Student has `StudentHome.tsx` (4 KPIs + "Your next step"). TPO, Recruiter, and University land directly on a wall of module cards with zero live metrics or urgent actions. | Missing `TpoHome`, `RecruiterHome`, and `UniversityHome` summary components inside `Overview.tsx`. |
+| **E4** | **S2** | **Silent action feedback & missing sidebar badges.** Pending AI proposals, unreviewed evidence, pending appeals, and new offers don't show counts on navigation links, and actions only render inline notices that scroll off-screen. | No global toast overlay or lightweight summary counts endpoint for nav badges. |
+| **E5** | **S2** | **Private GitHub repo OAuth gap in local live mode.** Supabase GitHub login and public repo kit (`GITHUB_TOKEN`) work, but private repo import (`/student/import`) needs `GITHUB_CLIENT_SECRET` in `.env`. | `GITHUB_CLIENT_SECRET` not yet configured in `.env`. |
+
+### 9.3 Phase 4 — Evaluator UX, Role-Guided Onboarding & Workspace Declutter Plan
+
+#### Milestone 4A — Login Security Decision (Locked)
+- **Decision (26 Nov 2026):** Keep `/login` strict in live mode (no self-service role selector or signup role dropdown). Per the problem statement (PS p3/p6), real users must never be able to self-assign as TPO or Recruiter — colleges onboard via invitation links (`/claim`) or admin-provisioned accounts.
+
+#### Milestone 4B — Decluttered Navigation & Role-Tailored Home ✅ DONE (26 Nov 2026)
+1. **Grouped Sidebar Navigation (`WorkspaceShell.tsx` + `workspaces.ts`):**
+   - **Student (3 workflow groups instead of 11 flat links):**
+     - *1. Build Proof:* Skills & Resume · Add Your Work · Prove a Skill
+     - *2. Bridge Gaps:* Companies & Skill Gaps · Practice Drive · Learning Plan
+     - *3. Apply & Trust:* My Drives · My Offers · Eligibility Pass · Privacy & Consent
+   - **Placement Office / TPO (4 clear groups instead of 14 flat links):**
+     - *1. Batch & Readiness:* Batch Dashboard · Industry Skill Gaps · Placement Readiness · Evidence Reviews
+     - *2. Drives & Rules:* Drives & Calendar · Eligibility Rules & Appeals · Shortlists & Offers · Practice Drive Setup
+     - *3. AI & Outreach:* Proposals (with pending count) · Bulk Mailing
+     - *4. Governance & Reports:* Fairness Check · Trust Ledger · Accreditation Reports · Team & Activity Log
+   - **Recruiter & University:** Cleanly grouped with step numbers / purpose labels.
+2. **Action-First Overview Pages (`Overview.tsx`):**
+   - **TPO Home (`TpoHome.tsx`):** Top row of 4 live stats (Cohort size, Pending Proposals, Pending Evidence Reviews, Active Drives) + **"Needs your attention today"** action cards, followed by compact grouped quick-links (collapsible or sectioned, not 14 identical cards).
+   - **Student Home (`StudentHome.tsx`):** Keep the 4 stats + "Your next step" hero card, and organize the modules below into the 3 workflow stages (*Build Proof → Bridge Gaps → Apply & Trust*).
+   - **Recruiter & University Homes:** Compact KPI strip + primary workflow CTA (*Search Verified Candidates*, *Open Interview Kit*, *Verify College Ledgers*) before secondary modules.
+
+#### Milestone 4C — Demo Polish & Final Verification
+1. **Global Toast Feedback:** Lightweight toast notification on every mutation (apply, appeal, propose, approve, offer sign, credential issue).
+2. **QR Code Rendering on Eligibility Passes:** Render scannable QR on `/student/passes` for `/verify-pass`.
+3. **Private GitHub Import Wiring:** Add `GITHUB_CLIENT_SECRET` to `.env` if available and verify `/student/import` end-to-end.
+4. **Full 6-Minute Evaluator Dry-Run:** Walk `/login` → Student → TPO → Recruiter → University → `/ledger/[orgId]` in browser and verify zero console errors, zero empty dead-ends, and clean mobile responsiveness.
