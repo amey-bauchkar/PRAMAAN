@@ -220,6 +220,7 @@ export default function LoginPage() {
       {authConfigured && (
         <aside
           aria-label="Evaluator access"
+          data-lenis-prevent=""
           className="rounded-3xl border border-line bg-card p-6 xl:fixed xl:bottom-6 xl:right-6 xl:z-30 xl:w-[328px] min-[1400px]:w-[360px]"
         >
           <div className="flex items-start justify-between gap-3">
@@ -281,7 +282,7 @@ export default function LoginPage() {
               </div>
 
               {(accessTab === 'featured' || accessTab === 'staff') && (
-                <ul className="h-[304px] divide-y divide-line/80 overflow-y-auto border-t border-line/80 pr-1">
+                <ul data-lenis-prevent="" className="h-[304px] divide-y divide-line/80 overflow-y-auto overscroll-contain border-t border-line/80 pr-1">
                   {(accessTab === 'featured' ? FEATURED_ACCOUNTS : EVALUATOR_STAFF).map(acc =>
                     renderAccountRow(acc.role, acc.name, acc.email),
                   )}
@@ -316,7 +317,7 @@ export default function LoginPage() {
                     </div>
                     <span className="tabular-nums text-[11px] text-muted">{filteredStudents.length} shown</span>
                   </div>
-                  <ul className="min-h-0 flex-1 divide-y divide-line/80 overflow-y-auto border-t border-line/80 pr-1">
+                  <ul data-lenis-prevent="" className="min-h-0 flex-1 divide-y divide-line/80 overflow-y-auto overscroll-contain border-t border-line/80 pr-1">
                     {filteredStudents.length === 0 ? (
                       <li className="py-6 text-center text-xs text-muted">No matching students.</li>
                     ) : (
