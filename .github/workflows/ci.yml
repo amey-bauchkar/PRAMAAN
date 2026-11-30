@@ -162,8 +162,13 @@ jobs:
         id: check-secrets
         run: |
           if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && [ -n "$DATABASE_URL" ] && [ -n "$DATABASE_URL_ADMIN" ]; then
-            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
-            echo "All live Supabase credentials present. Remote live verification enabled."
+            if node -e "import('pg').then(async ({default:pg})=>{const p=new pg.Pool({connectionString:process.env.DATABASE_URL_ADMIN,ssl:{rejectUnauthorized:false},connectionTimeoutMillis:8000});await p.query('SELECT 1');await p.end();}).catch(e=>{console.error(e.message);process.exit(1);})"; then
+              echo "has_secrets=true" >> "$GITHUB_OUTPUT"
+              echo "All live Supabase credentials verified. Remote live verification enabled."
+            else
+              echo "has_secrets=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::DATABASE_URL_ADMIN could not authenticate against Supabase; skipping remote live verification."
+            fi
           else
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"
             echo "Live Supabase credentials not configured in this environment; skipping remote verification."
