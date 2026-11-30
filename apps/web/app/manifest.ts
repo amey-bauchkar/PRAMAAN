@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Verified skills, explainable campus placements.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#14162E',
-    theme_color: '#5B3FE0',
+    background_color: '#FFFFFF',
+    theme_color: '#FE4F02',
     icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
   };
 }
