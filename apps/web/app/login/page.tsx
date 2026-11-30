@@ -2,22 +2,21 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Eye, EyeOff, Github, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Eye, EyeOff, Github, Search, ShieldCheck } from 'lucide-react';
 import { API_URL, authConfigured, DEMO_MODE, demoSignIn, fetchMe, GITHUB_SIGNIN, signInWithGitHub, supabase } from '@/lib/session';
+import { EVALUATOR_PASSWORD, EVALUATOR_STAFF, EVALUATOR_STUDENTS } from '@/lib/evaluator-accounts';
 import { Cta } from '@/components/Cta';
 
 interface Persona { key: string; label: string; role: string; workspace: string }
 
-interface EvaluatorAccount {
+interface FeaturedAccount {
   role: string;
   name: string;
   email: string;
 }
 
-const EVALUATOR_PASSWORD = 'Pramaan@Demo2026';
-
-const EVALUATOR_ACCOUNTS: EvaluatorAccount[] = [
+const FEATURED_ACCOUNTS: FeaturedAccount[] = [
   { role: 'Placement Officer', name: 'Prof. Kavita Rane', email: 'kavita.rane@vppcoe.example' },
   { role: 'Recruiter', name: 'Rohan Mehra', email: 'rohan.mehra@nimbusanalytics.example' },
   { role: 'University Admin', name: 'Dr. Rajendra Pawar', email: 'rajendra.pawar@university.example' },
@@ -27,6 +26,8 @@ const EVALUATOR_ACCOUNTS: EvaluatorAccount[] = [
   { role: 'Dept. Coordinator', name: 'Prof. Sachin Mhatre', email: 'sachin.mhatre@vppcoe.example' },
   { role: 'Faculty Mentor', name: 'Dr. Preeti Sawant', email: 'preeti.sawant@vppcoe.example' },
 ];
+
+type AccessTab = 'featured' | 'staff' | 'students';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -39,6 +40,18 @@ export default function LoginPage() {
   const [ledgerOrg, setLedgerOrg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [judgePanelOpen, setJudgePanelOpen] = useState(true);
+  const [accessTab, setAccessTab] = useState<AccessTab>('featured');
+  const [studentQuery, setStudentQuery] = useState('');
+  const [deptFilter, setDeptFilter] = useState<string>('ALL');
+
+  const filteredStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase();
+    return EVALUATOR_STUDENTS.filter(s => {
+      if (deptFilter !== 'ALL' && s.dept !== deptFilter) return false;
+      if (!q) return true;
+      return s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q) || s.roll.toLowerCase().includes(q);
+    });
+  }, [studentQuery, deptFilter]);
 
   function copyValue(key: string, value: string) {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -48,10 +61,32 @@ export default function LoginPage() {
     window.setTimeout(() => setCopiedKey(k => (k === key ? null : k)), 1800);
   }
 
-  function fillAccount(acc: EvaluatorAccount) {
-    setEmail(acc.email);
+  function fillEmail(targetEmail: string) {
+    setEmail(targetEmail);
     setPassword(EVALUATOR_PASSWORD);
     setError(null);
+  }
+
+  function renderAccountRow(primary: string, secondary: string, targetEmail: string) {
+    return (
+      <li key={targetEmail} className="py-2.5 last:pb-0">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="min-w-0 truncate text-xs text-ink">
+            <span className="font-semibold">{primary}</span>
+            <span className="text-muted"> · {secondary}</span>
+          </p>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <button type="button" onClick={() => copyValue(targetEmail, targetEmail)} aria-label={`Copy email for ${secondary}`} className="text-xs font-medium text-muted transition hover:text-ink">
+              {copiedKey === targetEmail ? 'Copied' : 'Copy'}
+            </button>
+            <button type="button" onClick={() => fillEmail(targetEmail)} className="text-xs font-semibold text-brand hover:underline">
+              Fill
+            </button>
+          </div>
+        </div>
+        <p className="mt-0.5 truncate select-all text-xs text-muted">{targetEmail}</p>
+      </li>
+    );
   }
 
   useEffect(() => {
@@ -185,14 +220,14 @@ export default function LoginPage() {
       {authConfigured && (
         <aside
           aria-label="Evaluator access"
-          className="rounded-3xl border border-line bg-card p-6 xl:fixed xl:bottom-6 xl:right-6 xl:z-30 xl:w-[344px]"
+          className="rounded-3xl border border-line bg-card p-6 xl:fixed xl:bottom-6 xl:right-6 xl:z-30 xl:w-[328px] min-[1400px]:w-[360px]"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-brand">Demo accounts</p>
               <h2 className="mt-1 font-display text-2xl font-light text-ink">Evaluator access</h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                Copy any email and the shared password below, or select Fill.
+                All {EVALUATOR_STUDENTS.length} students &amp; {EVALUATOR_STAFF.length} campus accounts share one password.
               </p>
             </div>
             <button
@@ -207,10 +242,10 @@ export default function LoginPage() {
           </div>
 
           {judgePanelOpen && (
-            <div className="mt-4 flex flex-col gap-4">
+            <div className="mt-4 flex flex-col gap-3.5">
               <div>
                 <span className="block text-xs font-semibold text-ink">Password for all accounts</span>
-                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3.5 py-2.5">
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3.5 py-2">
                   <span className="select-all text-sm font-normal text-ink">{EVALUATOR_PASSWORD}</span>
                   <button
                     type="button"
@@ -222,36 +257,74 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <ul className="max-h-[54vh] divide-y divide-line/80 overflow-y-auto border-t border-line/80 pr-1">
-                {EVALUATOR_ACCOUNTS.map(acc => (
-                  <li key={acc.email} className="py-2.5 last:pb-0">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="min-w-0 truncate text-xs text-ink">
-                        <span className="font-semibold">{acc.role}</span>
-                        <span className="text-muted"> · {acc.name}</span>
-                      </p>
-                      <div className="flex shrink-0 items-center gap-2.5">
+              <div role="tablist" aria-label="Account directory" className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper p-1">
+                {([
+                  { id: 'featured', label: 'Featured', count: FEATURED_ACCOUNTS.length },
+                  { id: 'staff', label: 'Staff', count: EVALUATOR_STAFF.length },
+                  { id: 'students', label: 'Students', count: EVALUATOR_STUDENTS.length },
+                ] as const).map(t => {
+                  const active = accessTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setAccessTab(t.id)}
+                      className={`inline-flex items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-xs font-semibold transition ${active ? 'bg-ink text-white shadow-sm' : 'text-muted hover:text-ink'}`}
+                    >
+                      <span>{t.label}</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-line/70 text-ink'}`}>{t.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(accessTab === 'featured' || accessTab === 'staff') && (
+                <ul className="h-[304px] divide-y divide-line/80 overflow-y-auto border-t border-line/80 pr-1">
+                  {(accessTab === 'featured' ? FEATURED_ACCOUNTS : EVALUATOR_STAFF).map(acc =>
+                    renderAccountRow(acc.role, acc.name, acc.email),
+                  )}
+                </ul>
+              )}
+
+              {accessTab === 'students' && (
+                <div className="flex h-[304px] flex-col gap-2.5">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted" />
+                    <input
+                      type="search"
+                      value={studentQuery}
+                      onChange={e => setStudentQuery(e.target.value)}
+                      placeholder="Search name, roll no., or email"
+                      aria-label="Search student accounts"
+                      className="w-full rounded-xl border border-line bg-paper py-2 pl-8 pr-3 text-xs text-ink placeholder:text-muted focus:border-brand focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2.5">
+                      {(['ALL', 'CSE', 'IT', 'ENTC'] as const).map(d => (
                         <button
+                          key={d}
                           type="button"
-                          onClick={() => copyValue(acc.email, acc.email)}
-                          aria-label={`Copy email for ${acc.role}`}
-                          className="text-xs font-medium text-muted transition hover:text-ink"
+                          onClick={() => setDeptFilter(d)}
+                          className={deptFilter === d ? 'font-semibold text-brand' : 'text-muted hover:text-ink'}
                         >
-                          {copiedKey === acc.email ? 'Copied' : 'Copy'}
+                          {d === 'ALL' ? 'All' : d}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => fillAccount(acc)}
-                          className="text-xs font-semibold text-brand hover:underline"
-                        >
-                          Fill
-                        </button>
-                      </div>
+                      ))}
                     </div>
-                    <p className="mt-0.5 truncate select-all text-xs text-muted">{acc.email}</p>
-                  </li>
-                ))}
-              </ul>
+                    <span className="tabular-nums text-[11px] text-muted">{filteredStudents.length} shown</span>
+                  </div>
+                  <ul className="min-h-0 flex-1 divide-y divide-line/80 overflow-y-auto border-t border-line/80 pr-1">
+                    {filteredStudents.length === 0 ? (
+                      <li className="py-6 text-center text-xs text-muted">No matching students.</li>
+                    ) : (
+                      filteredStudents.map(s => renderAccountRow(s.name, `${s.dept} · ${s.roll}`, s.email))
+                    )}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
         </aside>
