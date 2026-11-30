@@ -3,11 +3,31 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Github, ShieldCheck } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Copy, Eye, EyeOff, Github, KeyRound, ShieldCheck } from 'lucide-react';
 import { API_URL, authConfigured, DEMO_MODE, demoSignIn, fetchMe, GITHUB_SIGNIN, signInWithGitHub, supabase } from '@/lib/session';
 import { Cta } from '@/components/Cta';
 
 interface Persona { key: string; label: string; role: string; workspace: string }
+
+interface EvaluatorAccount {
+  role: string;
+  name: string;
+  email: string;
+  note: string;
+}
+
+const EVALUATOR_PASSWORD = 'Pramaan@Demo2026';
+
+const EVALUATOR_ACCOUNTS: EvaluatorAccount[] = [
+  { role: 'Placement Officer (TPO)', name: 'Prof. Kavita Rane', email: 'kavita.rane@vppcoe.example', note: 'Batch readiness, drives, rules, ledger' },
+  { role: 'Recruiter', name: 'Rohan Mehra', email: 'rohan.mehra@nimbusanalytics.example', note: 'Search talent, interview kit, offers' },
+  { role: 'University Admin', name: 'Dr. Rajendra Pawar', email: 'rajendra.pawar@university.example', note: 'Cross-college outcomes & witness' },
+  { role: 'Student (Full-Stack & AI)', name: 'Aarav Deshpande', email: 'aarav.deshpande2@students.vppcoe.example', note: 'Drive-ready profile, offers & pass' },
+  { role: 'Student (Skill-Gap Story)', name: 'Rahul Deshmukh', email: 'rahul.deshmukh1@students.vppcoe.example', note: 'SQL gap, practice drive & learning plan' },
+  { role: 'Student (Front-End)', name: 'Ishita Joshi', email: 'ishita.joshi3@students.vppcoe.example', note: 'Drive-ready front-end profile' },
+  { role: 'Dept. Coordinator', name: 'Prof. Sachin Mhatre', email: 'sachin.mhatre@vppcoe.example', note: 'Computer Engg. cohort oversight' },
+  { role: 'Faculty Mentor', name: 'Dr. Preeti Sawant', email: 'preeti.sawant@vppcoe.example', note: 'Evidence reviews & rubric sign-off' },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,6 +38,22 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [personas, setPersonas] = useState<Persona[] | null>(null);
   const [ledgerOrg, setLedgerOrg] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [judgePanelOpen, setJudgePanelOpen] = useState(true);
+
+  function copyValue(key: string, value: string) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(value).catch(() => undefined);
+    }
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(k => (k === key ? null : k)), 1800);
+  }
+
+  function fillAccount(acc: EvaluatorAccount) {
+    setEmail(acc.email);
+    setPassword(EVALUATOR_PASSWORD);
+    setError(null);
+  }
 
   useEffect(() => {
     if (DEMO_MODE) {
@@ -146,6 +182,81 @@ export default function LoginPage() {
         <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-brand" /> Invited by your college? Open your email link (<Link href="/claim" className="font-semibold text-ink underline">/claim</Link>).</span>
         <Link href="/verify-pass" className="font-semibold text-brand hover:underline">Verify Eligibility Pass →</Link>
       </div>
+
+      {authConfigured && (
+        <aside
+          aria-label="Evaluator and judge demo accounts"
+          className="rounded-2xl border border-line bg-card/95 shadow-lg backdrop-blur xl:fixed xl:bottom-5 xl:right-5 xl:z-30 xl:w-[336px]"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-line/80 px-4 py-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <KeyRound className="h-3.5 w-3.5 text-brand shrink-0" />
+                <span>Judge &amp; Evaluator Access</span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-muted">Sample VPPCOE accounts for every role</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setJudgePanelOpen(o => !o)}
+              aria-expanded={judgePanelOpen}
+              aria-label={judgePanelOpen ? 'Collapse evaluator accounts' : 'Expand evaluator accounts'}
+              className="rounded-lg border border-line bg-paper p-1.5 text-muted hover:border-brand hover:text-ink"
+            >
+              {judgePanelOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+
+          {judgePanelOpen && (
+            <div className="flex flex-col gap-2.5 p-3">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-brand/25 bg-paper px-3 py-2">
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">Password (all roles)</span>
+                  <code className="select-all text-xs font-semibold text-ink">{EVALUATOR_PASSWORD}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyValue('pw', EVALUATOR_PASSWORD)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-brand"
+                >
+                  {copiedKey === 'pw' ? <><Check className="h-3 w-3 text-emerald-600" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
+                </button>
+              </div>
+
+              <ul className="flex max-h-[48vh] flex-col gap-2 overflow-y-auto pr-0.5">
+                {EVALUATOR_ACCOUNTS.map(acc => (
+                  <li key={acc.email} className="rounded-xl border border-line/80 bg-paper p-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="block text-xs font-semibold text-ink">{acc.role}</span>
+                        <span className="block text-[11px] text-muted">{acc.name} · {acc.note}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => fillAccount(acc)}
+                        className="shrink-0 rounded-lg bg-brand/10 px-2 py-1 text-[11px] font-semibold text-brand hover:bg-brand hover:text-white transition"
+                      >
+                        Fill
+                      </button>
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-line/60 bg-card px-2 py-1">
+                      <code className="min-w-0 truncate select-all text-[11px] text-ink">{acc.email}</code>
+                      <button
+                        type="button"
+                        onClick={() => copyValue(acc.email, acc.email)}
+                        aria-label={`Copy email for ${acc.role}`}
+                        className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted hover:text-ink"
+                      >
+                        {copiedKey === acc.email ? <><Check className="h-3 w-3 text-emerald-600" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </aside>
+      )}
     </main>
   );
 }
