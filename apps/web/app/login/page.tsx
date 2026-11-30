@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Copy, Eye, EyeOff, Github, KeyRound, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, EyeOff, Github, ShieldCheck } from 'lucide-react';
 import { API_URL, authConfigured, DEMO_MODE, demoSignIn, fetchMe, GITHUB_SIGNIN, signInWithGitHub, supabase } from '@/lib/session';
 import { Cta } from '@/components/Cta';
 
@@ -13,20 +13,19 @@ interface EvaluatorAccount {
   role: string;
   name: string;
   email: string;
-  note: string;
 }
 
 const EVALUATOR_PASSWORD = 'Pramaan@Demo2026';
 
 const EVALUATOR_ACCOUNTS: EvaluatorAccount[] = [
-  { role: 'Placement Officer (TPO)', name: 'Prof. Kavita Rane', email: 'kavita.rane@vppcoe.example', note: 'Batch readiness, drives, rules, ledger' },
-  { role: 'Recruiter', name: 'Rohan Mehra', email: 'rohan.mehra@nimbusanalytics.example', note: 'Search talent, interview kit, offers' },
-  { role: 'University Admin', name: 'Dr. Rajendra Pawar', email: 'rajendra.pawar@university.example', note: 'Cross-college outcomes & witness' },
-  { role: 'Student (Full-Stack & AI)', name: 'Aarav Deshpande', email: 'aarav.deshpande2@students.vppcoe.example', note: 'Drive-ready profile, offers & pass' },
-  { role: 'Student (Skill-Gap Story)', name: 'Rahul Deshmukh', email: 'rahul.deshmukh1@students.vppcoe.example', note: 'SQL gap, practice drive & learning plan' },
-  { role: 'Student (Front-End)', name: 'Ishita Joshi', email: 'ishita.joshi3@students.vppcoe.example', note: 'Drive-ready front-end profile' },
-  { role: 'Dept. Coordinator', name: 'Prof. Sachin Mhatre', email: 'sachin.mhatre@vppcoe.example', note: 'Computer Engg. cohort oversight' },
-  { role: 'Faculty Mentor', name: 'Dr. Preeti Sawant', email: 'preeti.sawant@vppcoe.example', note: 'Evidence reviews & rubric sign-off' },
+  { role: 'Placement Officer', name: 'Prof. Kavita Rane', email: 'kavita.rane@vppcoe.example' },
+  { role: 'Recruiter', name: 'Rohan Mehra', email: 'rohan.mehra@nimbusanalytics.example' },
+  { role: 'University Admin', name: 'Dr. Rajendra Pawar', email: 'rajendra.pawar@university.example' },
+  { role: 'Student (Full-Stack & AI)', name: 'Aarav Deshpande', email: 'aarav.deshpande2@students.vppcoe.example' },
+  { role: 'Student (Skill Gap)', name: 'Rahul Deshmukh', email: 'rahul.deshmukh1@students.vppcoe.example' },
+  { role: 'Student (Front-End)', name: 'Ishita Joshi', email: 'ishita.joshi3@students.vppcoe.example' },
+  { role: 'Dept. Coordinator', name: 'Prof. Sachin Mhatre', email: 'sachin.mhatre@vppcoe.example' },
+  { role: 'Faculty Mentor', name: 'Dr. Preeti Sawant', email: 'preeti.sawant@vppcoe.example' },
 ];
 
 export default function LoginPage() {
@@ -185,71 +184,71 @@ export default function LoginPage() {
 
       {authConfigured && (
         <aside
-          aria-label="Evaluator and judge demo accounts"
-          className="rounded-2xl border border-line bg-card/95 shadow-lg backdrop-blur xl:fixed xl:bottom-5 xl:right-5 xl:z-30 xl:w-[336px]"
+          aria-label="Evaluator access"
+          className="rounded-3xl border border-line bg-card p-6 xl:fixed xl:bottom-6 xl:right-6 xl:z-30 xl:w-[344px]"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-line/80 px-4 py-3">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <KeyRound className="h-3.5 w-3.5 text-brand shrink-0" />
-                <span>Judge &amp; Evaluator Access</span>
-              </div>
-              <p className="mt-0.5 text-[11px] text-muted">Sample VPPCOE accounts for every role</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand">Demo accounts</p>
+              <h2 className="mt-1 font-display text-2xl font-light text-ink">Evaluator access</h2>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Copy any email and the shared password below, or select Fill.
+              </p>
             </div>
             <button
               type="button"
               onClick={() => setJudgePanelOpen(o => !o)}
               aria-expanded={judgePanelOpen}
-              aria-label={judgePanelOpen ? 'Collapse evaluator accounts' : 'Expand evaluator accounts'}
-              className="rounded-lg border border-line bg-paper p-1.5 text-muted hover:border-brand hover:text-ink"
+              aria-label={judgePanelOpen ? 'Collapse evaluator access' : 'Expand evaluator access'}
+              className="shrink-0 rounded-[10px] border border-line bg-paper p-2 text-muted transition hover:border-brand hover:bg-white hover:text-ink"
             >
-              {judgePanelOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+              {judgePanelOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
             </button>
           </div>
 
           {judgePanelOpen && (
-            <div className="flex flex-col gap-2.5 p-3">
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-brand/25 bg-paper px-3 py-2">
-                <div className="min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">Password (all roles)</span>
-                  <code className="select-all text-xs font-semibold text-ink">{EVALUATOR_PASSWORD}</code>
+            <div className="mt-4 flex flex-col gap-4">
+              <div>
+                <span className="block text-xs font-semibold text-ink">Password for all accounts</span>
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3.5 py-2.5">
+                  <span className="select-all text-sm font-normal text-ink">{EVALUATOR_PASSWORD}</span>
+                  <button
+                    type="button"
+                    onClick={() => copyValue('pw', EVALUATOR_PASSWORD)}
+                    className="shrink-0 text-xs font-semibold text-brand hover:underline"
+                  >
+                    {copiedKey === 'pw' ? 'Copied' : 'Copy'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => copyValue('pw', EVALUATOR_PASSWORD)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-brand"
-                >
-                  {copiedKey === 'pw' ? <><Check className="h-3 w-3 text-emerald-600" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
-                </button>
               </div>
 
-              <ul className="flex max-h-[48vh] flex-col gap-2 overflow-y-auto pr-0.5">
+              <ul className="max-h-[54vh] divide-y divide-line/80 overflow-y-auto border-t border-line/80 pr-1">
                 {EVALUATOR_ACCOUNTS.map(acc => (
-                  <li key={acc.email} className="rounded-xl border border-line/80 bg-paper p-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="block text-xs font-semibold text-ink">{acc.role}</span>
-                        <span className="block text-[11px] text-muted">{acc.name} · {acc.note}</span>
+                  <li key={acc.email} className="py-2.5 last:pb-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="min-w-0 truncate text-xs text-ink">
+                        <span className="font-semibold">{acc.role}</span>
+                        <span className="text-muted"> · {acc.name}</span>
+                      </p>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => copyValue(acc.email, acc.email)}
+                          aria-label={`Copy email for ${acc.role}`}
+                          className="text-xs font-medium text-muted transition hover:text-ink"
+                        >
+                          {copiedKey === acc.email ? 'Copied' : 'Copy'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => fillAccount(acc)}
+                          className="text-xs font-semibold text-brand hover:underline"
+                        >
+                          Fill
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => fillAccount(acc)}
-                        className="shrink-0 rounded-lg bg-brand/10 px-2 py-1 text-[11px] font-semibold text-brand hover:bg-brand hover:text-white transition"
-                      >
-                        Fill
-                      </button>
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-line/60 bg-card px-2 py-1">
-                      <code className="min-w-0 truncate select-all text-[11px] text-ink">{acc.email}</code>
-                      <button
-                        type="button"
-                        onClick={() => copyValue(acc.email, acc.email)}
-                        aria-label={`Copy email for ${acc.role}`}
-                        className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted hover:text-ink"
-                      >
-                        {copiedKey === acc.email ? <><Check className="h-3 w-3 text-emerald-600" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
-                      </button>
-                    </div>
+                    <p className="mt-0.5 truncate select-all text-xs text-muted">{acc.email}</p>
                   </li>
                 ))}
               </ul>
