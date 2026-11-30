@@ -107,7 +107,7 @@ export function TrustLedger() {
       {DEMO_MODE && demoOrg === d.orgId && (
         <Card className="border-2 border-red-600/30 bg-red-600/[0.03]" title={<span className="flex items-center gap-2 text-red-800"><ShieldAlert className="h-5 w-5" /> Demo simulator: dishonest insider</span>}>
           <p className="text-sm text-muted">
-            Demonstrates tamper detection: triple one salary or rewrite historical rules &amp; re-sign with the college key, then verify how signatures and the university witness immediately catch it.
+            Demonstrates tamper detection: triple one salary, or rewrite a committed batch of decisions and sign the log again with the log&apos;s signing key. Checking the log then shows the mismatch with the signatures or the university witness.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button kind="danger" size="sm" busy={act.busy} disabled={!!tampered} onClick={() => demo('tamper')}>Tamper 1 salary</Button>

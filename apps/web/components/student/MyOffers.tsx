@@ -8,7 +8,7 @@ import { checkReceipt, signText, signingKeyFor, Check as LedgerCheck } from '@/l
 import { Button, Card, Empty, ErrorBox, Loading, Notice, PageHeader, pushToast } from '../ui';
 import { useMe } from '../WorkspaceShell';
 
-/** Shows what a receipt proves, checked here in the browser with the college's public key. */
+/** Shows what a receipt proves, checked here in the browser with the log operator's public key. */
 function ReceiptPanel({ receipt, orgId }: { receipt: any; orgId: string }) {
   const [checks, setChecks] = useState<LedgerCheck[] | null>(null);
   const [busy, setBusy] = useState(false);

@@ -74,7 +74,7 @@ export function Witness() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Trust · Cross-college witness" title="Ledger Witness">
-        Sign each college&apos;s placement log with an independent university key held in your browser so history rewrites cannot pass undetected.
+        Sign each college&apos;s placement log with an independent university key held in your browser, so a later rewrite of anything you have signed shows up as a mismatch.
       </PageHeader>
       {msg && <Notice tone="success">{msg}</Notice>}
       {checks && (
