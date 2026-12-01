@@ -162,14 +162,16 @@ export class Judge0Judge implements Judge {
 
   async runJavaScript(code: string, entry: string, tests: JsTestCase[]): Promise<JudgeOutcome> {
     if (!/^[A-Za-z_$][\w$]*$/.test(entry)) throw new Error('Invalid entry function name.');
-    const harness = `${code}\n;const __t = ${JSON.stringify(tests.map(t => t.input))};\nfor (const i of __t) { try { const r = ${entry}(...i); console.log(JSON.stringify({ ok: r === undefined ? null : r })); } catch (e) { console.log(JSON.stringify({ error: e && e.name || 'Error', message: String(e && e.message || e) })); } }`;
+    const marker = '__PRAMAAN_OUT__:';
+    const harness = `${code}\n;const __t = ${JSON.stringify(tests.map(t => t.input))};\nfor (const i of __t) { try { const r = ${entry}(...i); console.log(${JSON.stringify(marker)} + JSON.stringify({ ok: r === undefined ? null : r })); } catch (e) { console.log(${JSON.stringify(marker)} + JSON.stringify({ error: e && e.name || 'Error', message: String(e && e.message || e) })); } }`;
     const res = await fetch(`${this.baseUrl}/submissions?base64_encoded=false&wait=true`, {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(15_000),
       headers: { 'content-type': 'application/json', ...(this.apiKey ? { 'X-Auth-Token': this.apiKey } : {}) },
       body: JSON.stringify({ language_id: 63, source_code: harness, cpu_time_limit: 2, memory_limit: 128000, enable_network: false }),
     });
+    if (!res.ok) throw new Error(`Judge0 service returned HTTP ${res.status}`);
     const body: any = await res.json();
-    const lines = String(body.stdout ?? '').trim().split('\n');
+    const lines = String(body.stdout ?? '').split('\n').filter(l => l.startsWith(marker)).map(l => l.slice(marker.length));
     const results: JudgeCaseResult[] = tests.map((t, index) => {
       let p: any; try { p = JSON.parse(lines[index]); } catch { p = { error: 'Error', message: body.stderr ?? body.compile_output ?? 'No output' }; }
       if (t.expectError) return { index, passed: p.error === t.expectError, description: t.description, expected: `throws ${t.expectError}`, received: p.error ? `throws ${p.error}` : p.ok };

@@ -42,7 +42,14 @@ export function GitHubRepos({ onDone }: { onDone: () => void }) {
       <p>Connected as <span className="font-semibold">{status.data.githubUsername}</span> (read-only, public repositories).</p>
       {msg && <Notice tone="success">{msg}</Notice>}
       <ErrorBox error={act.error} />
-      {repos.error ? <ErrorBox error={repos.error} /> : !repos.data ? <p className="text-muted">Loading your repositories…</p> : repos.data.repositories.length === 0 ? <p className="text-muted">No public repositories found.</p> : (
+      {repos.error ? (
+        repos.error.includes('GITHUB_TOKEN_EXPIRED') ? (
+          <Notice tone="warn">
+            Your previous GitHub authorization expired. Reconnect GitHub to browse live repositories (your already-imported files below remain intact).
+            <div className="mt-2"><Button size="sm" onClick={connect}>Reconnect GitHub</Button></div>
+          </Notice>
+        ) : <ErrorBox error={repos.error} />
+      ) : !repos.data ? <p className="text-muted">Loading your repositories…</p> : repos.data.repositories.length === 0 ? <p className="text-muted">No public repositories found.</p> : (
         <ul className="flex max-h-72 flex-col gap-2 overflow-auto">
           {repos.data.repositories.map((r: any) => (
             <li key={r.name} className="flex items-center justify-between gap-3 rounded border border-line p-2">

@@ -162,7 +162,7 @@ function EvidenceCard({ id, driveId }: { id: string; driveId: string }) {
           <Card
             key={s.name}
             title={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-brand" /> {s.name}</span>}
-            subtitle={`Verified ${fmtDate(s.verifiedAt)} · Valid until ${fmtDate(s.validUntil)} · Level ${s.level}`}
+            subtitle={`Verified ${fmtDate(s.verifiedAt)} · Valid until ${fmtDate(s.validUntil)} · Depth ${s.level}/3`}
             actions={<ProofBadge level={s.proofLevel} />}
           >
             <ul className="space-y-1.5 rounded-2xl border border-line bg-paper p-3 text-xs">

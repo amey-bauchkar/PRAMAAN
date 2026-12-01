@@ -225,9 +225,9 @@ function Attempt({ id }: { id: string }) {
         )}</Guarded>
       )}
 
-      {!report && data.aptitudeResult && (
+      {!report && data.aptitudeResult && data.aptitudeResult.score !== undefined && (
         <Card title="Round 1 Aptitude Summary">
-          <p className="text-sm"><span className="font-semibold">{data.aptitudeResult.score}/{data.aptitudeResult.maxScore}</span> correct · Weak topics: <span className="text-muted">{data.aptitudeResult.weakTopics.join(', ') || 'none'}</span></p>
+          <p className="text-sm"><span className="font-semibold">{data.aptitudeResult.score}/{data.aptitudeResult.maxScore}</span> correct · Weak topics: <span className="text-muted">{(data.aptitudeResult.weakTopics ?? []).join(', ') || 'none'}</span></p>
         </Card>
       )}
     </div>
@@ -235,19 +235,22 @@ function Attempt({ id }: { id: string }) {
 }
 
 function Report({ report, events }: { report: any; events: any[] }) {
+  const weakTopics = Array.isArray(report?.weakTopics) ? report.weakTopics : [];
+  const rounds = Array.isArray(report?.rounds) ? report.rounds : [];
+  const marksLost = Array.isArray(report?.marksLost) ? report.marksLost : [];
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone={report.weakTopics.length ? 'warn' : 'success'}>
+      <Notice tone={weakTopics.length ? 'warn' : 'success'}>
         <span className="font-semibold">{report.summary}</span> Overall score: <span className="font-semibold">{report.totalPercent}%</span>.
       </Notice>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Score per round">
-          <BarList items={report.rounds.map((r: any) => ({ label: r.round === 'machine_test' ? 'Coding test' : r.round[0].toUpperCase() + r.round.slice(1), value: r.percent, detail: `${r.score}/${r.maxScore}` }))} />
+          <BarList items={rounds.map((r: any) => ({ label: r.round === 'machine_test' ? 'Coding test' : r.round[0].toUpperCase() + r.round.slice(1), value: r.percent, detail: `${r.score}/${r.maxScore}` }))} />
         </Card>
         <Card title="Where marks were lost">
-          {report.marksLost.length === 0 ? <p className="text-sm text-muted">No marks lost in the coding test or interview.</p> : (
+          {marksLost.length === 0 ? <p className="text-sm text-muted">No marks lost in the coding test or interview.</p> : (
             <ul className="flex flex-col gap-2 text-sm">
-              {report.marksLost.map((m: any, i: number) => (
+              {marksLost.map((m: any, i: number) => (
                 <li key={i} className="rounded-2xl border border-line bg-paper p-3">
                   <span className="font-semibold text-red-700">−{m.marks}</span> <span className="font-semibold capitalize">{m.round.replace('_', ' ')}:</span> {m.description}
                   <span className="mt-0.5 block break-all text-xs text-muted">{m.detail}</span>

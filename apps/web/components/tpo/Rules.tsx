@@ -32,12 +32,19 @@ function RuleEditor({ driveId }: { driveId: string }) {
   const { data, error, reload } = useApi(`/api/v2/tpo/drives/${driveId}/rules`);
   const act = useAction();
   const [rules, setRules] = useState<any>(null);
+  const [branchText, setBranchText] = useState('');
   const [preview, setPreview] = useState<any>(null);
   const [repair, setRepair] = useState<any>(null);
   const [rationale, setRationale] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
-  useEffect(() => { if (data && !rules) setRules(structuredClone(data.versions[0]?.rules ?? { academics: {}, backlogs: {}, branches: [], graduatingYears: [2027], skills: [], policy: {} })); }, [data, rules]);
+  useEffect(() => {
+    if (data && !rules) {
+      const next = structuredClone(data.versions[0]?.rules ?? { academics: {}, backlogs: {}, branches: [], graduatingYears: [2027], skills: [], policy: {} });
+      setRules(next);
+      setBranchText((next.branches ?? []).join(', '));
+    }
+  }, [data, rules]);
   if (error) return <ErrorBox error={error} />;
   if (!data || !rules) return <Loading />;
 
@@ -46,7 +53,9 @@ function RuleEditor({ driveId }: { driveId: string }) {
   const runPreview = async () => { const r = await act.run(() => api(`/api/v2/tpo/drives/${driveId}/rules/preview`, { body: { rules } })); if (r) { setPreview(r); setRepair(null); } };
   const findRepair = async () => { const r = await act.run(() => api(`/api/v2/tpo/drives/${driveId}/rules/repair`, { body: { rules } })); if (r) setRepair(r); };
   const applyRepair = async (opt: any) => {
-    setRules(structuredClone(opt.rules)); setRepair(null);
+    setRules(structuredClone(opt.rules));
+    setBranchText((opt.rules.branches ?? []).join(', '));
+    setRepair(null);
     setRationale(`Fairer alternative: ${opt.description.join('; ')}`);
     const r = await act.run(() => api(`/api/v2/tpo/drives/${driveId}/rules/preview`, { body: { rules: opt.rules } }));
     if (r) { setPreview(r); pushToast('Applied fairer rule alternative.'); }
@@ -92,7 +101,7 @@ function RuleEditor({ driveId }: { driveId: string }) {
             <div className="grid gap-3 sm:grid-cols-4">
               <Field label="Max current backlogs"><input className={inputCls} type="number" value={rules.backlogs?.maxActive ?? ''} onChange={e => set(['backlogs', 'maxActive'], num(e.target.value))} /></Field>
               <Field label="Max past backlogs"><input className={inputCls} type="number" value={rules.backlogs?.maxHistory ?? ''} onChange={e => set(['backlogs', 'maxHistory'], num(e.target.value))} /></Field>
-              <Field label="Eligible branches"><input className={inputCls} value={(rules.branches ?? []).join(', ')} onChange={e => set(['branches'], e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean))} placeholder="CSE, IT, ENTC" /></Field>
+              <Field label="Eligible branches"><input className={inputCls} value={branchText} onChange={e => { setBranchText(e.target.value); set(['branches'], e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean)); }} placeholder="CSE, IT, ENTC" /></Field>
               <Field label="Max offers already held"><input className={inputCls} type="number" value={rules.policy?.maxOffersHeld ?? ''} onChange={e => set(['policy', 'maxOffersHeld'], num(e.target.value))} /></Field>
             </div>
           </div>
@@ -127,7 +136,7 @@ function RuleEditor({ driveId }: { driveId: string }) {
             <div className="flex flex-col gap-4 rounded-2xl border-2 border-line bg-paper p-4">
               <Notice tone={adverse.length ? 'warn' : 'success'}>
                 With these rules, <span className="font-semibold">{preview.eligible} of {preview.population}</span> students qualify (currently {preview.currentlyEligible}: <span className="font-semibold">{preview.gained} gain, {preview.lost} lose</span> eligibility).{' '}
-                {adverse.length ? `Fairness flag (<80% impact ratio) in: ${adverse.map(([k]) => k.replace('_', ' ')).join(', ')}. About ${preview.shortfall} more student(s) from the lowest group would clear the benchmark.` : 'Passes 4/5ths fairness check across all groups.'}
+                {adverse.length ? `Fairness flag (<80% impact ratio) in: ${adverse.map(([k]) => k.replace('_', ' ')).join(', ')}. About ${preview.shortfall} more student(s) from the lowest group would clear the benchmark.` : Object.keys(preview.fairness).length === 0 ? 'Fairness check skipped (fewer than 20 candidates in compared groups).' : 'Passes 4/5ths fairness check across all groups.'}
                 <span className="mt-1 block text-xs text-muted">{preview.populationNote}</span>
               </Notice>
 

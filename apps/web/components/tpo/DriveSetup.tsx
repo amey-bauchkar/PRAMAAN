@@ -71,7 +71,7 @@ export function NewDrive({ data, reload, setMsg }: Props) {
           <Field label="Company name"><input className={inputCls} value={co.name} onChange={e => setCo({ ...co, name: e.target.value })} /></Field>
           <Field label="Industry"><input className={inputCls} value={co.industry} onChange={e => setCo({ ...co, industry: e.target.value })} /></Field>
           <Field label="Contact email"><input className={inputCls} type="email" value={co.contactEmail} onChange={e => setCo({ ...co, contactEmail: e.target.value })} /></Field>
-          <div><Button kind="secondary" busy={act.busy} disabled={co.name.length < 2 || co.industry.length < 2 || !co.contactEmail} onClick={async () => {
+          <div><Button kind="secondary" busy={act.busy} disabled={co.name.trim().length < 2 || co.industry.trim().length < 2 || !co.contactEmail.trim()} onClick={async () => {
             if (await act.run(() => api('/api/v2/tpo/companies', { body: co }))) { setMsg('Company added.'); setCo({ name: '', industry: '', contactEmail: '' }); reload(); }
           }}>Add company</Button></div>
         </div>
@@ -89,7 +89,7 @@ export function NewDrive({ data, reload, setMsg }: Props) {
             <Field label="Ends"><input type="datetime-local" className={inputCls} value={f.endsAt} onChange={e => setF({ ...f, endsAt: e.target.value })} /></Field>
           </div>
           <Field label="CTC in rupees per year (optional)"><input className={inputCls} type="number" value={f.ctcInr} onChange={e => setF({ ...f, ctcInr: e.target.value })} /></Field>
-          <div><Button busy={act.busy} disabled={!f.companyId || f.title.length < 3 || !f.startsAt || !f.endsAt} onClick={async () => {
+          <div><Button busy={act.busy} disabled={!f.companyId || f.title.trim().length < 3 || !f.startsAt || !f.endsAt} onClick={async () => {
             const r = await act.run(() => api('/api/v2/tpo/drives', { body: { ...f, startsAt: iso(f.startsAt), endsAt: iso(f.endsAt), ctcInr: f.ctcInr || null } }));
             if (r) { setMsg(r.message); setF({ companyId: '', title: '', startsAt: '', endsAt: '', ctcInr: '' }); reload(); }
           }}>Create drive</Button></div>

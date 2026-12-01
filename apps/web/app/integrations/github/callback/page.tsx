@@ -47,9 +47,9 @@ function GitHubCallbackContent() {
     }
     hasTriggered.current = true;
 
-    // Read active session token and tenant header from client storage if available
+    // Read active session token and tenant header from client storage, or refresh from Supabase Auth
     const win = typeof globalThis !== 'undefined' ? (globalThis as any) : null;
-    const sessionToken: string | null =
+    const storedToken: string | null =
       win?.sessionStorage?.getItem('pramaan_session_token') ||
       win?.localStorage?.getItem('pramaan_session_token') ||
       null;
@@ -59,29 +59,40 @@ function GitHubCallbackContent() {
       win?.localStorage?.getItem('pramaan_org_id') ||
       null;
 
-    if (!sessionToken) {
-      setCallbackState({
-        status: 'error',
-        error:
-          'You are not signed in. Please sign in to PRAMAAN and try connecting GitHub again.',
-      });
-      return;
-    }
+    const completeCallback = async () => {
+      let sessionToken = storedToken;
+      if (!sessionToken) {
+        try {
+          const { supabase } = await import('@/lib/session');
+          const { data } = await supabase().auth.getSession();
+          sessionToken = data.session?.access_token ?? null;
+        } catch {
+          sessionToken = null;
+        }
+      }
+      if (!sessionToken) {
+        setCallbackState({
+          status: 'error',
+          error:
+            'You are not signed in. Please sign in to PRAMAAN and try connecting GitHub again.',
+        });
+        return;
+      }
 
-    setCallbackState({ status: 'processing' });
+      setCallbackState({ status: 'processing' });
 
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
 
-    fetch(`${apiUrl}/api/integrations/github/callback`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${sessionToken}`,
-        ...(orgId ? { 'x-org-id': orgId } : {}),
-      },
-      body: JSON.stringify({ code, state }),
-    })
-      .then(async (res) => {
+      try {
+        const res = await fetch(`${apiUrl}/api/integrations/github/callback`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionToken}`,
+            ...(orgId ? { 'x-org-id': orgId } : {}),
+          },
+          body: JSON.stringify({ code, state }),
+        });
         const data = (await res.json().catch(() => ({}))) as any;
         if (!res.ok) {
           throw new Error(data.error || `Server responded with HTTP ${res.status}`);
@@ -98,13 +109,14 @@ function GitHubCallbackContent() {
           githubUsername: data.githubUsername,
           githubUserId: data.githubUserId,
         });
-      })
-      .catch((err: Error) => {
+      } catch (err: any) {
         setCallbackState({
           status: 'error',
-          error: err.message,
+          error: err?.message || 'GitHub connection could not be completed.',
         });
-      });
+      }
+    };
+    void completeCallback();
   }, [code, state, errorParam, errorDescription]);
 
   return (

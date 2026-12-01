@@ -17,7 +17,8 @@ export function MockSetup() {
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
   const drafts = data.interviewQuestions.filter((x: any) => x.status === 'draft');
-  const roles = [...new Set(data.interviewQuestions.map((x: any) => x.role_title))] as string[];
+  const seenRoles = [...new Set(data.interviewQuestions.map((x: any) => x.role_title))] as string[];
+  const roles = seenRoles.length > 0 ? seenRoles : ['Backend Developer', 'Data Analyst', 'Software Engineer Trainee', 'Cloud Support Engineer', 'ML Engineer Intern'];
 
   return (
     <div className="flex flex-col gap-5">
@@ -108,7 +109,7 @@ export function MockSetup() {
               </Field>
             ))}
             <div className="sm:col-span-2"><Field label="Explanation shown after attempt"><input className={inputCls} value={q.explanation} onChange={e => setQ({ ...q, explanation: e.target.value })} /></Field></div>
-            <div><Button busy={act.busy} onClick={async () => { if (await act.run(() => api('/api/v2/tpo/mock-setup/aptitude', { body: { ...q, options: q.options.filter(Boolean) } }))) { setMsg('Question added to bank.'); pushToast('Question added.'); reload(); } }}>Add question</Button></div>
+            <div><Button busy={act.busy} disabled={q.subtopic.trim().length < 2 || q.stem.trim().length < 5 || q.options.some(o => !o.trim())} onClick={async () => { if (await act.run(() => api('/api/v2/tpo/mock-setup/aptitude', { body: { ...q, subtopic: q.subtopic.trim(), stem: q.stem.trim(), options: q.options.map(o => o.trim()), explanation: q.explanation.trim() } }))) { setMsg('Question added to bank.'); pushToast('Question added.'); setQ({ topic: 'quantitative', subtopic: '', stem: '', options: ['', '', '', ''], answerIndex: 0, explanation: '' }); reload(); } }}>Add question</Button></div>
           </div>
         </Card>
       )}

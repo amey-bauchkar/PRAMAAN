@@ -18,6 +18,7 @@ export function Outreach() {
   const [msg, setMsg] = useState<string | null>(null);
   const [replyFor, setReplyFor] = useState<any>(null);
   const [reply, setReply] = useState('');
+  const [tmpl, setTmpl] = useState({ name: 'Campus drive invitation 2026–27', subject: 'Invitation for {{company}} campus placements at {{college}}', body: 'Dear {{company}} team,\n\nWe invite your engineering hiring team to participate in upcoming campus placements at {{college}}.\n\nWarm regards,\nTraining & Placement Office' });
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
@@ -39,7 +40,7 @@ export function Outreach() {
         <Stat tone="brand" label="Replies recorded" value={replied} />
       </div>
 
-      {t && (
+      {t ? (
         <Card
           title={<span className="flex items-center gap-2"><Mail className="h-5 w-5 text-brand" /> Template: {t.name}</span>}
           actions={
@@ -53,6 +54,19 @@ export function Outreach() {
           <pre className="mt-2 whitespace-pre-wrap rounded-2xl border border-line bg-paper p-4 font-sans text-sm leading-relaxed">{t.body}</pre>
           <p className="mt-2 text-xs text-muted">{'{{company}}'} and {'{{college}}'} are automatically substituted per recipient.</p>
         </Card>
+      ) : (
+        <Card title="Create an invitation template" subtitle="Set up your campus drive email template before emailing companies.">
+          <div className="flex flex-col gap-3">
+            <Field label="Template name"><input className={inputCls} value={tmpl.name} onChange={e => setTmpl({ ...tmpl, name: e.target.value })} /></Field>
+            <Field label="Subject"><input className={inputCls} value={tmpl.subject} onChange={e => setTmpl({ ...tmpl, subject: e.target.value })} /></Field>
+            <Field label="Body"><textarea className={inputCls} rows={4} value={tmpl.body} onChange={e => setTmpl({ ...tmpl, body: e.target.value })} /></Field>
+            <div>
+              <Button size="sm" busy={act.busy} disabled={tmpl.name.trim().length < 2 || tmpl.subject.trim().length < 3 || tmpl.body.trim().length < 10} onClick={async () => {
+                if (await act.run(() => api('/api/v2/tpo/outreach/templates', { body: tmpl }))) { setMsg('Outreach template created.'); pushToast('Template created.'); reload(); }
+              }}>Save template</Button>
+            </div>
+          </div>
+        </Card>
       )}
 
       {replyFor && (
@@ -60,7 +74,7 @@ export function Outreach() {
           <div className="flex flex-col gap-3">
             <Field label="Reply excerpt"><input className={inputCls} value={reply} onChange={e => setReply(e.target.value)} placeholder="Paste key details or visit dates from company reply..." /></Field>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" busy={act.busy} disabled={reply.trim().length < 2} onClick={async () => {
+              <Button size="sm" busy={act.busy} disabled={reply.trim().length < 3} onClick={async () => {
                 if (await act.run(() => api(`/api/v2/tpo/outreach/messages/${replyFor.id}/reply`, { body: { excerpt: reply } }))) {
                   setReplyFor(null); setReply(''); pushToast('Company reply recorded.'); reload();
                 }

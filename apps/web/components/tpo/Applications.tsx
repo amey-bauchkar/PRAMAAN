@@ -18,7 +18,10 @@ const STAGE_LABEL: Record<string, string> = {
   shortlisted: 'Shortlisted',
   interview_scheduled: 'Interview',
   offered: 'Offered',
+  offer_accepted: 'Offer accepted',
+  offer_declined: 'Offer declined',
   rejected: 'Rejected',
+  withdrawn: 'Withdrawn',
 };
 
 export function Applications() {

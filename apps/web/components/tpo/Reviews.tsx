@@ -17,7 +17,7 @@ export function Reviews() {
   const [scores, setScores] = useState<Record<string, number>>({ correctness: 2, reasoning: 2, communication: 2 });
   const [scope, setScope] = useState('');
   const [note, setNote] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; tone?: 'success' | 'warn' } | null>(null);
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
@@ -25,7 +25,8 @@ export function Reviews() {
   const decide = async (id: string, decision: 'attest' | 'accept' | 'reject') => {
     const r = await act.run(() => api(`/api/v2/tpo/reviews/${id}/decide`, { body: { decision, rubricScores: scores, scope, note } }));
     if (r) {
-      setMsg(r.message); pushToast(r.message, decision === 'reject' ? 'warn' : 'success');
+      const tone = decision === 'reject' || r.verified === false ? 'warn' : 'success';
+      setMsg({ text: r.message, tone }); pushToast(r.message, tone);
       setOpen(null); setScope(''); setNote(''); reload();
     }
   };
@@ -35,7 +36,7 @@ export function Reviews() {
       <PageHeader eyebrow="ST-02 · Faculty Mentor" title="Evidence Reviews">
         Approve lab, hardware, certificate, and project submissions against the 3-part rubric to award Level 3 Mentor-Approved proof.
       </PageHeader>
-      {msg && <Notice tone="success">{msg}</Notice>}
+      {msg && <Notice tone={msg.tone ?? 'success'}>{msg.text}</Notice>}
       <ErrorBox error={act.error} />
 
       <FilterTabs

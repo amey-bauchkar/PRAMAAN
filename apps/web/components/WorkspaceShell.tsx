@@ -29,7 +29,7 @@ export function WorkspaceShell({ workspace, children }: { workspace: WorkspaceKe
       if (!m) router.replace('/login');
       else if (m.workspace !== workspace) router.replace(`/${m.workspace}`);
       else setMe(m);
-    });
+    }).catch(() => { if (!cancelled) router.replace('/login'); });
     return () => { cancelled = true; };
   }, [router, workspace]);
 

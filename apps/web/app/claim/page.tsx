@@ -29,11 +29,16 @@ export default function ClaimPage() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
-    const m = /[#&]t=([A-Za-z0-9_-]+)/.exec(window.location.hash);
-    if (m) { mem.set(m[1]); window.history.replaceState(null, '', window.location.pathname); }
-    setToken(mem.get());
-    if (!authConfigured) { setSignedIn(null); return; }
+    const readHash = () => {
+      const m = /[#&]t=([A-Za-z0-9_-]+)/.exec(window.location.hash);
+      if (m) { mem.set(m[1]); window.history.replaceState(null, '', window.location.pathname); }
+      setToken(mem.get());
+    };
+    readHash();
+    window.addEventListener('hashchange', readHash);
+    if (!authConfigured) { setSignedIn(null); return () => window.removeEventListener('hashchange', readHash); }
     supabase().auth.getSession().then(({ data }) => setSignedIn(data.session?.user.email ?? null));
+    return () => window.removeEventListener('hashchange', readHash);
   }, []);
 
   async function submit(e: React.FormEvent) {

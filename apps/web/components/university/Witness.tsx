@@ -10,10 +10,17 @@ import { useMe } from '../WorkspaceShell';
 
 const nostore = { cache: 'no-store' as const };
 
+async function fetchJsonOk(url: string) {
+  const r = await fetch(url, nostore);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? `Ledger request failed (HTTP ${r.status}).`);
+  return j;
+}
+
 async function checkBeforeSigning(userId: string, collegeId: string): Promise<{ checkpoint: any; lines: string[] }> {
-  const head = await fetch(`${API_URL}/api/public/ledger/${collegeId}`, nostore).then(r => r.json());
+  const head = await fetchJsonOk(`${API_URL}/api/public/ledger/${collegeId}`);
   const cp = head.checkpoint;
-  const { leaves } = await fetch(`${API_URL}/api/public/ledger/${collegeId}/leaves`, nostore).then(r => r.json());
+  const { leaves } = await fetchJsonOk(`${API_URL}/api/public/ledger/${collegeId}/leaves`);
   const hashes: string[] = leaves.map((l: any) => l.leafHash);
   const lines: string[] = [];
   const local = await merkleRoot(hashes.slice(0, cp.size));
@@ -27,7 +34,7 @@ async function checkBeforeSigning(userId: string, collegeId: string): Promise<{ 
   const seen = await rememberedState(userId, head.origin);
   if (seen) {
     if (seen.size > cp.size) throw new Error(`Log shrank from ${seen.size} to ${cp.size} entries. Refusing to sign.`);
-    const c = await fetch(`${API_URL}/api/public/ledger/${collegeId}/consistency?from=${seen.size}&to=${cp.size}`, nostore).then(r => r.json());
+    const c = await fetchJsonOk(`${API_URL}/api/public/ledger/${collegeId}/consistency?from=${seen.size}&to=${cp.size}`);
     if (!c.proof || !(await verifyConsistency(seen.size, cp.size, seen.root, local, c.proof))) {
       throw new Error(`Log history mismatch since last witnessed state (${seen.size} entries). Refusing to sign.`);
     }
@@ -88,29 +95,31 @@ export function Witness() {
 
       <Card title={<span className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-brand" /> Affiliated college ledgers</span>}>
         {data.data.colleges.length === 0 ? <p className="text-sm text-muted">No college under this university has a ledger yet.</p> : (
-          <Table head={['College', 'Entries', 'Last Witnessed', 'Actions']}>
-            {data.data.colleges.map((c: any) => (
-              <tr key={c.collegeId}>
-                <Td><span className="font-semibold">{c.name}</span><span className="block text-xs text-muted">Operator signed {fmtDateTime(c.signedAt)}</span></Td>
-                <Td className="tabular-nums font-semibold">{c.size}</Td>
-                <Td>
-                  {c.upToDate ? <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-white">Up to date ({c.witnessedSize}) ✓</span>
-                    : c.witnessedSize ? <span className="rounded-full bg-accent/25 px-2.5 py-0.5 text-xs font-semibold text-[#14162E]">{c.witnessedSize} · Update ready</span>
-                    : <span className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs text-muted">Not witnessed yet</span>}
-                </Td>
-                <Td>
-                  <span className="flex flex-wrap gap-2">
-                    <Button size="sm" busy={act.busy} disabled={c.upToDate} onClick={() => witness(c.collegeId)}>{c.upToDate ? 'Witnessed' : 'Witness state'}</Button>
-                    <Button kind="secondary" size="sm" busy={act.busy} onClick={() => runAudit(c.collegeId)}>Audit 5</Button>
-                  </span>
-                </Td>
-              </tr>
-            ))}
-          </Table>
+          <>
+            <Table head={['College', 'Entries', 'Last Witnessed', 'Actions']}>
+              {data.data.colleges.map((c: any) => (
+                <tr key={c.collegeId}>
+                  <Td><span className="font-semibold">{c.name}</span><span className="block text-xs text-muted">Operator signed {fmtDateTime(c.signedAt)}</span></Td>
+                  <Td className="tabular-nums font-semibold">{c.size}</Td>
+                  <Td>
+                    {c.upToDate ? <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-white">Up to date ({c.witnessedSize}) ✓</span>
+                      : c.witnessedSize ? <span className="rounded-full bg-accent/25 px-2.5 py-0.5 text-xs font-semibold text-[#14162E]">{c.witnessedSize} · Update ready</span>
+                      : <span className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs text-muted">Not witnessed yet</span>}
+                  </Td>
+                  <Td>
+                    <span className="flex flex-wrap gap-2">
+                      <Button size="sm" busy={act.busy} disabled={c.upToDate} onClick={() => witness(c.collegeId)}>{c.upToDate ? 'Witnessed' : 'Witness state'}</Button>
+                      <Button kind="secondary" size="sm" busy={act.busy} onClick={() => runAudit(c.collegeId)}>Audit 5</Button>
+                    </span>
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+            <div className="mt-4 max-w-xs">
+              <Field label="Optional audit seed (hex)"><input className={`${inputCls} font-mono text-xs`} value={seed} onChange={e => setSeed(e.target.value)} placeholder="Auto-generated random seed" /></Field>
+            </div>
+          </>
         )}
-        <div className="mt-4 max-w-xs">
-          <Field label="Optional audit seed (hex)"><input className={`${inputCls} font-mono text-xs`} value={seed} onChange={e => setSeed(e.target.value)} placeholder="Auto-generated random seed" /></Field>
-        </div>
       </Card>
 
       {audit && (

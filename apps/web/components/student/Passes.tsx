@@ -35,6 +35,8 @@ export function Passes() {
   }, [presentation]);
 
   const eligible = (drives.data?.drives ?? []).filter((d: any) => d.decision?.result === 'eligible');
+  const serverIds = new Set((server.data ?? []).map((p: any) => p.id));
+  const visiblePasses = server.data ? passes.filter(p => serverIds.has(p.id)) : [];
   const revoked = new Set((server.data ?? []).filter((p: any) => p.status === 'revoked').map((p: any) => p.id));
 
   const issue = async (driveId: string) => {
@@ -89,8 +91,8 @@ export function Passes() {
       </Card>
 
       <div className="flex flex-col gap-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">2. Active passes in this browser ({passes.length})</h2>
-        {passes.length === 0 ? <Empty>No passes issued in this browser yet.</Empty> : passes.map(p => {
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">2. Active passes in this browser ({visiblePasses.length})</h2>
+        {visiblePasses.length === 0 ? <Empty>No passes issued in this browser yet.</Empty> : visiblePasses.map(p => {
           const claims = claimsOf(p.sdJwt);
           const isRevoked = revoked.has(p.id);
           return (

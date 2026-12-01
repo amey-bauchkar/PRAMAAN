@@ -226,6 +226,6 @@ describe('Recruiter matching and accreditation', () => {
   });
 
   it('CSV export neutralises spreadsheet formulas', () => {
-    expect(toCsv([{ a: '=HYPERLINK("x")', b: 'ok, fine' }])).toBe('a,b\n"\'=HYPERLINK(""x"")","ok, fine"');
+    expect(toCsv([{ a: '=HYPERLINK("x")', b: 'ok, fine', c: '\t=cmd()', d: '\r+1' }])).toBe('a,b,c,d\n"\'=HYPERLINK(""x"")","ok, fine",\'\t=cmd(),\'\r+1');
   });
 });

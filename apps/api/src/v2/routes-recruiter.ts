@@ -49,7 +49,7 @@ export function registerRecruiterRoutes(r: Router) {
     if (filters.length === 0) throw new HttpError(400, 'Choose at least one skill.');
     const pool = (await sql.query<any>(`SELECT s.id, u.full_name, d.code AS branch FROM students s JOIN users u ON u.id = s.user_id JOIN departments d ON d.id = s.department_id WHERE ${SHAREABLE}`, [driveId])).rows;
     const skills = (await sql.query<any>(`SELECT ss.student_id, ss.skill_id, k.canonical_name, ss.state, ss.proof_level, ss.valid_until,
-        (SELECT max(e.occurred_at) FROM skill_state_events e WHERE e.student_skill_id = ss.id AND e.to_state = 'verified') AS verified_at
+        coalesce((SELECT max(e.occurred_at) FROM skill_state_events e WHERE e.student_skill_id = ss.id AND e.to_state = 'verified'), ss.state_since) AS verified_at
       FROM student_skills ss JOIN skills k ON k.id = ss.skill_id WHERE ss.student_id = ANY($1) AND ss.skill_id = ANY($2)`, [pool.map(p => p.id), filters.map(f => f.skillId)])).rows;
     const results = matchCandidates(pool.map(p => ({ studentId: p.id, displayName: displayName(p.full_name), branch: p.branch,
       skills: skills.filter(s => s.student_id === p.id).map(s => ({ skillId: s.skill_id, name: s.canonical_name, state: s.state, proofLevel: s.proof_level, verifiedAt: iso(s.verified_at), validUntil: iso(s.valid_until) })) })), filters);
@@ -67,7 +67,7 @@ export function registerRecruiterRoutes(r: Router) {
       WHERE s.id = $2 AND ${SHAREABLE}`, [driveId, requireUuid(params.id, 'student id')])).rows[0];
     if (!s) throw new HttpError(404, 'Candidate not available: not in this drive, or has not consented to share with recruiters.');
     const skills = (await sql.query<any>(`SELECT ss.id, k.canonical_name AS name, ss.proof_level, ss.valid_until, ss.level,
-        (SELECT max(e.occurred_at) FROM skill_state_events e WHERE e.student_skill_id = ss.id AND e.to_state = 'verified') AS verified_at
+        coalesce((SELECT max(e.occurred_at) FROM skill_state_events e WHERE e.student_skill_id = ss.id AND e.to_state = 'verified'), ss.state_since) AS verified_at
       FROM student_skills ss JOIN skills k ON k.id = ss.skill_id WHERE ss.student_id = $1 AND ss.state = 'verified' ORDER BY ss.proof_level DESC, k.canonical_name`, [s.id])).rows;
     const evidence = (await sql.query<any>(`SELECT se.student_skill_id, e.kind, e.description, e.path, e.content_hash, e.created_at FROM skill_evidence se JOIN evidence_items e ON e.id = se.evidence_id
       WHERE se.student_skill_id = ANY($1) AND e.status = 'accepted' ORDER BY e.created_at DESC`, [skills.map(x => x.id)])).rows;

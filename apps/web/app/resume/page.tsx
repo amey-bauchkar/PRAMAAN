@@ -74,8 +74,8 @@ export default function ResumePage() {
               <h2 className="text-xs font-semibold uppercase tracking-wider text-brand">Code-Verified Projects</h2>
               <ul className="mt-2.5 flex flex-col gap-2 text-sm">
                 {data.projects.map((p: any) => (
-                  <li key={p.path} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-line/70 px-3.5 py-2">
-                    <span><span className="font-semibold">{p.skill}</span> · {p.description ?? p.path}</span>
+                  <li key={`${p.skill}:${p.path}`} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-line/70 px-3.5 py-2">
+                    <span><span className="font-semibold">{p.skill}</span>{p.description && p.description !== p.path ? ` · ${p.description}` : ''}</span>
                     <span className="font-mono text-xs text-muted">{p.path}</span>
                   </li>
                 ))}

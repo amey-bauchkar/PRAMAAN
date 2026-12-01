@@ -5,7 +5,7 @@ import { api, useAction, useApi } from '@/lib/api';
 import { IssueOffer } from './IssueOffer';
 import { Button, Card, Empty, ErrorBox, Field, FilterTabs, inputCls, Loading, Notice, PageHeader, pushToast, Table, Td } from '../ui';
 
-const STAGES = ['all', 'applied', 'shortlisted', 'interview_scheduled', 'offered'] as const;
+const STAGES = ['all', 'applied', 'shortlisted', 'interview_scheduled', 'offered', 'offer_accepted', 'rejected'] as const;
 
 export function Pipeline() {
   const drives = useApi('/api/v2/recruiter/drives');

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api, fmtDate, useAction, useApi } from '@/lib/api';
-import { Button, Card, ErrorBox, Loading, Notice, PageHeader, pushToast, Table, Td } from '../ui';
+import { Button, Card, ErrorBox, Field, inputCls, Loading, Notice, PageHeader, pushToast, Table, Td } from '../ui';
 
 const NAMES: Record<string, string> = {
   placement_operations: 'Run placements for my college',
@@ -18,27 +18,38 @@ export function Privacy() {
   const { data, error, reload } = useApi('/api/v2/student/privacy');
   const act = useAction();
   const [msg, setMsg] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [reqNote, setReqNote] = useState('');
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
 
   const toggle = async (code: string, active: boolean) => {
     if (active && code === 'repo_verification' && !window.confirm('Stop sharing your repositories? Code that proved a skill will be removed, and skills that depended only on it go back to Claimed.')) return;
-    const r = await act.run(() => api('/api/v2/student/consents', { body: { purpose: code, action: active ? 'revoke' : 'grant' } }));
-    if (r) {
-      const m = r.message ?? (r.active ? 'Consent granted.' : 'Consent withdrawn.');
-      setMsg(m); pushToast(m, r.active ? 'success' : 'warn'); reload();
-    }
+    setBusyKey(`consent:${code}`);
+    try {
+      const r = await act.run(() => api('/api/v2/student/consents', { body: { purpose: code, action: active ? 'revoke' : 'grant' } }));
+      if (r) {
+        const m = r.message ?? (r.active ? 'Consent granted.' : 'Consent withdrawn.');
+        setMsg(m); pushToast(m, r.active ? 'success' : 'warn'); reload();
+      }
+    } finally { setBusyKey(null); }
   };
   const request = async (type: string) => {
-    const r = await act.run(() => api('/api/v2/student/data-requests', { body: { type } }));
-    if (r) { setMsg(r.message); pushToast(r.message); reload(); }
+    setBusyKey(type);
+    try {
+      const r = await act.run(() => api('/api/v2/student/data-requests', { body: { type, ...(reqNote.trim() ? { note: reqNote.trim() } : {}) } }));
+      if (r) { setMsg(r.message); pushToast(r.message); setReqNote(''); reload(); }
+    } finally { setBusyKey(null); }
   };
   const exportData = async () => {
-    const d = await act.run(() => api('/api/v2/student/export'));
-    if (!d) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
-    const a = document.createElement('a'); a.href = url; a.download = 'my-pramaan-data.json'; a.click(); URL.revokeObjectURL(url);
-    pushToast('Downloaded your complete PRAMAAN data JSON.');
+    setBusyKey('export');
+    try {
+      const d = await act.run(() => api('/api/v2/student/export'));
+      if (!d) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'my-pramaan-data.json'; a.click(); URL.revokeObjectURL(url);
+      pushToast('Downloaded your complete PRAMAAN data JSON.');
+    } finally { setBusyKey(null); }
   };
 
   return (
@@ -84,8 +95,8 @@ export function Privacy() {
               <Button
                 kind={p.active ? 'danger' : 'secondary'}
                 size="sm"
-                busy={act.busy}
-                disabled={!p.active && p.blockedForMinor}
+                busy={busyKey === `consent:${p.code}`}
+                disabled={busyKey !== null || (!p.active && p.blockedForMinor)}
                 onClick={() => toggle(p.code, p.active)}
                 aria-label={`${p.active ? 'Withdraw' : 'Give'} consent: ${NAMES[p.code] ?? p.code}`}
               >
@@ -98,11 +109,16 @@ export function Privacy() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Your Data Principal rights" subtitle="Export, correct, erase, or file a grievance (30-day statutory SLA).">
-          <div className="flex flex-wrap gap-2">
-            <Button kind="secondary" size="sm" busy={act.busy} onClick={exportData}>Download my data (JSON)</Button>
-            <Button kind="secondary" size="sm" busy={act.busy} onClick={() => request('correction')}>Request correction</Button>
-            <Button kind="secondary" size="sm" busy={act.busy} onClick={() => request('grievance')}>File grievance</Button>
-            <Button kind="danger" size="sm" busy={act.busy} onClick={() => window.confirm('Ask for your data to be deleted? The placement office must reply within 30 days.') && request('erasure')}>Delete my data</Button>
+          <div className="flex flex-col gap-3">
+            <Field label="Optional details for correction or grievance">
+              <input className={inputCls} value={reqNote} onChange={e => setReqNote(e.target.value)} placeholder="e.g. Correct my 12th marks percentage to 88.4%" />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button kind="secondary" size="sm" busy={busyKey === 'export'} disabled={busyKey !== null} onClick={exportData}>Download my data (JSON)</Button>
+              <Button kind="secondary" size="sm" busy={busyKey === 'correction'} disabled={busyKey !== null} onClick={() => request('correction')}>Request correction</Button>
+              <Button kind="secondary" size="sm" busy={busyKey === 'grievance'} disabled={busyKey !== null} onClick={() => request('grievance')}>File grievance</Button>
+              <Button kind="danger" size="sm" busy={busyKey === 'erasure'} disabled={busyKey !== null} onClick={() => window.confirm('Ask for your data to be deleted? The placement office must reply within 30 days.') && request('erasure')}>Delete my data</Button>
+            </div>
           </div>
           {data.dataRequests.length > 0 && (
             <div className="mt-4">

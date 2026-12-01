@@ -270,9 +270,35 @@ describe('Isolation (Phase 3)', () => {
     expect(cohort.body.branches.sort()).toEqual(['DCE', 'DEE']);
   });
 
-  it('a department coordinator sees only their department', async () => {
+  it('a department coordinator sees only their department across cohort KPIs and interventions', async () => {
+    const full = await call('tpo', 'GET', '/api/v2/tpo/cohort');
     const c = await call('coord', 'GET', '/api/v2/tpo/cohort');
     expect(c.body.branches).toEqual(['CSE']);
+    expect(c.body.cohortSize).toBeLessThan(full.body.cohortSize);
+    for (const k of c.body.kpis) {
+      if (['placement_rate', 'verified_skill_coverage', 'gap_closure_rate'].includes(k.key)) {
+        expect(k.numerator).toBeLessThanOrEqual(k.denominator);
+      }
+    }
+    const placementKpi = c.body.kpis.find((x: any) => x.key === 'placement_rate');
+    expect(placementKpi.denominator).toBe(c.body.cohortSize);
+    const interv = await call('coord', 'GET', '/api/v2/tpo/interventions');
+    expect(interv.body.students).toBe(c.body.cohortSize);
+    for (const row of interv.body.ranking) expect(row.studentsAffected).toBeLessThanOrEqual(c.body.cohortSize);
+  });
+
+  it('mentor attestation rejects rubric mean below 2.0 without inserting a record', async () => {
+    const ev = await call('rahul', 'POST', '/api/v2/student/evidence', { kind: 'certificate', skillSlug: 'sql', title: 'SQL Lab', details: 'Completed lab exercises cleanly.' });
+    expect(ev.status).toBe(200);
+    const bad = await call('mentor', 'POST', `/api/v2/tpo/reviews/${ev.body.id}/decide`, {
+      decision: 'attest',
+      rubricScores: { correctness: 1, reasoning: 1, communication: 2 },
+      scope: 'Reviewed SQL lab submission in person.',
+      note: 'Needs more work',
+    });
+    expect(bad.status).toBe(400);
+    const atts = (await demo.db.admin.query<any>(`SELECT count(*)::int AS n FROM attestations WHERE evidence_id = $1`, [ev.body.id])).rows[0];
+    expect(atts.n).toBe(0);
   });
 
   it('the university sees per-college aggregates only, and no college endpoints', async () => {

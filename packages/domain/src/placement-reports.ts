@@ -97,7 +97,7 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   const esc = (v: unknown) => {
     const s = v === null || v === undefined ? '' : String(v);
     // Neutralise spreadsheet formula injection.
-    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   return [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n');

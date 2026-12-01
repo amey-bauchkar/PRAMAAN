@@ -39,13 +39,20 @@ export default function LedgerPage() {
 
   const seenKeyFor = (origin: string) => `pramaan-ledger-seen:${origin}`;
 
+  async function fetchJsonOk(url: string) {
+    const r = await fetch(url, { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error ?? `Request failed (HTTP ${r.status}).`);
+    return j;
+  }
+
   async function verifyAll() {
     setBusy(true); setChecks(null);
     const out: LedgerCheck[] = [];
     try {
-      const fresh = await fetch(`${API_URL}/api/public/ledger/${orgId}`, { cache: 'no-store' }).then(r => r.json());
+      const fresh = await fetchJsonOk(`${API_URL}/api/public/ledger/${orgId}`);
       setHead(fresh);
-      const { leaves, checkpoints } = await fetch(`${API_URL}/api/public/ledger/${orgId}/leaves`, { cache: 'no-store' }).then(r => r.json());
+      const { leaves, checkpoints } = await fetchJsonOk(`${API_URL}/api/public/ledger/${orgId}/leaves`);
       const hashes: string[] = leaves.map((l: any) => l.leafHash);
       const cp = fresh.checkpoint;
       const seenKey = seenKeyFor(fresh.origin);
@@ -72,7 +79,7 @@ export default function LedgerPage() {
       if (seen) {
         if (seen.size > cp.size) out.push({ label: `Log shrank since last visit (was ${seen.size}, now ${cp.size})`, ok: false });
         else {
-          const c = await fetch(`${API_URL}/api/public/ledger/${orgId}/consistency?from=${seen.size}&to=${cp.size}`, { cache: 'no-store' }).then(r => r.json());
+          const c = await fetchJsonOk(`${API_URL}/api/public/ledger/${orgId}/consistency?from=${seen.size}&to=${cp.size}`);
           out.push({ label: `Append-only consistency verified since last visit (${seen.size} → ${cp.size})`, ok: c.proof ? await verifyConsistency(seen.size, cp.size, seen.root, localRoot, c.proof) : false });
         }
       } else out.push({ label: 'First visit: state pinned in this browser for future consistency proofs', ok: true });
@@ -88,7 +95,7 @@ export default function LedgerPage() {
     try {
       const receipt = JSON.parse(receiptText);
       const res = await checkReceipt(receipt, head?.issuerPublicKeyPem ?? null);
-      const p = await fetch(`${API_URL}/api/public/ledger/${orgId}/proof?seq=${receipt.seq}`, { cache: 'no-store' }).then(r => r.json());
+      const p = await fetchJsonOk(`${API_URL}/api/public/ledger/${orgId}/proof?seq=${receipt.seq}`);
       res.push({ label: 'Merkle inclusion proof matches college log', ok: p.leafHash === receipt.leafHash && await verifyInclusion(p.leafHash, p.seq - 1, p.treeSize, p.proof, p.root) });
       setReceiptChecks(res);
     } catch { setReceiptChecks([{ label: 'Not a valid PRAMAAN placement receipt JSON', ok: false }]); }

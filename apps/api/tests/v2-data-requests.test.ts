@@ -12,6 +12,16 @@ describe('Student data requests (DPDP rights)', () => {
   beforeAll(async () => { demo = await createDemoApp(); for (const p of ['minor', 'tpo', 'tpo-poly']) tokens[p] = await demo.tokenFor(p); }, 300_000);
 
   it('an erasure request is answered by the placement office and removes personal data', async () => {
+    const corr = await call('minor', 'POST', '/api/v2/student/data-requests', { type: 'correction', note: 'CGPA typo' });
+    expect(corr.status).toBe(200);
+    const corrRow = (await demo.db.admin.query<any>(`SELECT o.id FROM organizations o JOIN students s ON s.org_id = o.id JOIN data_requests r ON r.student_id = s.id WHERE r.id = $1`, [corr.body.id])).rows[0];
+    const tpoFirst = (await call('tpo', 'GET', '/api/v2/tpo/data-requests')).body.some((x: any) => x.id === corr.body.id) ? 'tpo' : 'tpo-poly';
+    expect(corrRow).toBeTruthy();
+    const doneCorr = await call(tpoFirst, 'POST', `/api/v2/tpo/data-requests/${corr.body.id}/decide`, { action: 'complete', note: 'Updated academic record verified from transcript.' });
+    expect(doneCorr.status).toBe(200);
+    const savedCorr = (await demo.db.admin.query<any>(`SELECT exception_note FROM data_requests WHERE id = $1`, [corr.body.id])).rows[0];
+    expect(savedCorr.exception_note).toBe('Updated academic record verified from transcript.');
+
     const made = await call('minor', 'POST', '/api/v2/student/data-requests', { type: 'erasure' });
     expect(made.status).toBe(200);
     const id = made.body.id;

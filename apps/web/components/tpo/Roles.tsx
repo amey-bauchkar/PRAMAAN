@@ -17,7 +17,7 @@ export function Roles() {
   const auditLog = useApi('/api/v2/tpo/audit');
   const act = useAction();
   const [form, setForm] = useState({ email: '', role: 'mentor', departmentId: '' });
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; tone?: 'success' | 'warn' } | null>(null);
   const [tab, setTab] = useState<RolesTab>('team');
 
   if (error) return <ErrorBox error={error} />;
@@ -29,7 +29,7 @@ export function Roles() {
       <PageHeader eyebrow="AD-12 · Multi-tenant isolation" title="Team & Activity Log">
         Your college&apos;s data is isolated by row-level security. Only college officers manage access here; the university sees aggregates only.
       </PageHeader>
-      {msg && <Notice tone="success">{msg}</Notice>}
+      {msg && <Notice tone={msg.tone ?? 'success'}>{msg.text}</Notice>}
       <ErrorBox error={act.error} />
 
       <FilterTabs
@@ -57,6 +57,9 @@ export function Roles() {
                     {canManage && m.status === 'active' && m.role !== 'officer' && (
                       <Button kind="ghost" size="sm" busy={act.busy} onClick={async () => { if (await act.run(() => api(`/api/v2/tpo/members/${m.id}/status`, { body: { status: 'suspended' } }))) { pushToast('Access suspended.', 'warn'); reload(); } }}>Suspend</Button>
                     )}
+                    {canManage && m.status === 'suspended' && (
+                      <Button kind="ghost" size="sm" busy={act.busy} onClick={async () => { if (await act.run(() => api(`/api/v2/tpo/members/${m.id}/status`, { body: { status: 'active' } }))) { pushToast('Access reactivated.'); reload(); } }}>Reactivate</Button>
+                    )}
                   </Td>
                 </tr>
               ))}
@@ -82,7 +85,7 @@ export function Roles() {
                   <Field label="Department"><select className={inputCls} value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })}><option value="">None</option>{data.departments.map((d: any) => <option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
                   <Button busy={act.busy} onClick={async () => {
                     if (await act.run(() => api('/api/v2/tpo/members', { body: { ...form, departmentId: form.departmentId || null } }))) {
-                      setMsg('Member added.'); pushToast('Member added to workspace.'); reload();
+                      setMsg({ text: 'Member added.', tone: 'success' }); pushToast('Member added to workspace.'); reload();
                     }
                   }}>Add member</Button>
                 </div>
@@ -108,7 +111,10 @@ export function Roles() {
           actions={
             <Button kind="secondary" size="sm" busy={act.busy} onClick={async () => {
               const r = await act.run(() => api('/api/v2/tpo/audit/verify'));
-              if (r) { setMsg(r.message); pushToast(r.message); }
+              if (r) {
+                const tone = r.valid ? 'success' : 'warn';
+                setMsg({ text: r.message, tone }); pushToast(r.message, tone);
+              }
             }}>Verify hash chain</Button>
           }
         >

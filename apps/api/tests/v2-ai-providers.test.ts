@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createDemoApp, DemoApp } from '../src/v2/demo.js';
-import { ResilientEnsembleJudge, scoreAnswer, CoverageJudge } from '../src/v2/interview-judge.js';
+import { ResilientEnsembleJudge, scoreAnswer, CoverageJudge, GeminiCoverageJudge } from '../src/v2/interview-judge.js';
 import { FailoverLlm, GeminiClient, GroqClient, LlmClient, createLlmFromEnv } from '../src/v2/llm.js';
 import { validateDrafts } from '../src/v2/interview-drafter.js';
 
@@ -38,6 +38,17 @@ describe('LLM clients', () => {
     expect(seen.url).not.toContain('K');
     expect(seen.init.headers['x-goog-api-key']).toBe('K');
     expect(await new GroqClient('K', 'm', ok({ choices: [{ message: { content: 'yo' } }] }) as any).complete('s', 'u')).toBe('yo');
+  });
+
+  it('GeminiCoverageJudge sends the key in a header, not in the query string', async () => {
+    let seen: any;
+    const judgeMock = new GeminiCoverageJudge('SECRET_KEY', 'm', (async (url: string, init: any) => {
+      seen = { url, init };
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"covered":[true,false]}' }] } }] }) };
+    }) as any);
+    expect(await judgeMock.coverage(q, 'Uses a JOIN clause')).toEqual([true, false]);
+    expect(seen.url).not.toContain('SECRET_KEY');
+    expect(seen.init.headers['x-goog-api-key']).toBe('SECRET_KEY');
   });
   it('fails over to the next provider and says which one answered', async () => {
     const bad: LlmClient = { name: 'bad', complete: async () => null };

@@ -67,7 +67,7 @@ export function Demand() {
           <Field label="Role / JD Title"><input className={inputCls} value={jd.title} onChange={e => setJd({ ...jd, title: e.target.value })} placeholder="e.g. Cloud & DevOps Engineer" /></Field>
           <Field label="Job description text"><textarea className={inputCls} rows={4} value={jd.body} onChange={e => setJd({ ...jd, body: e.target.value })} placeholder="Paste required skills, responsibilities, tech stack..." /></Field>
           <div>
-            <Button busy={act.busy} disabled={jd.title.length < 3 || jd.body.length < 20} onClick={async () => {
+            <Button busy={act.busy} disabled={jd.title.trim().length < 3 || jd.body.trim().length < 20} onClick={async () => {
               if (await act.run(() => api('/api/v2/tpo/demand/jds', { body: jd }))) {
                 setJd({ title: '', body: '' }); pushToast('JD ingested into corpus.'); reload();
               }

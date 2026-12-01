@@ -15,14 +15,17 @@ export default function VerifyPassPage() {
   const [presentation, setPresentation] = useState('');
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const call = async (path: string, body: unknown) => {
-    setError(null);
-    const r = await fetch(`${API_URL}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error ?? 'Request failed.');
-    return j;
+    setError(null); setBusy(true);
+    try {
+      const r = await fetch(`${API_URL}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? 'Request failed.');
+      return j;
+    } finally { setBusy(false); }
   };
 
   return (
@@ -45,7 +48,7 @@ export default function VerifyPassPage() {
             </label>
           </div>
           <div>
-            <Cta disabled={verifier.trim().length < 3} onClick={async () => { try { setRequest(await call('/api/public/pass-requests', { verifier })); setResult(null); } catch (e: any) { setError(e.message); } }}>Create request code</Cta>
+            <Cta disabled={busy || verifier.trim().length < 3} onClick={async () => { try { setRequest(await call('/api/public/pass-requests', { verifier })); setResult(null); } catch (e: any) { setError(e.message); } }}>Create request code</Cta>
             {request && (
               <div className="mt-4 rounded-2xl border border-line bg-paper p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -68,7 +71,7 @@ export default function VerifyPassPage() {
             <textarea className="mt-4 w-full rounded-2xl border border-line bg-paper p-3 font-mono text-xs focus:border-brand focus:bg-white focus:outline-none" rows={5} value={presentation} onChange={e => setPresentation(e.target.value)} placeholder="Paste SD-JWT presentation token here..." />
           </div>
           <div>
-            <Cta disabled={presentation.length < 20} onClick={async () => { try { setResult(await call('/api/public/passes/verify', { presentation })); } catch (e: any) { setError(e.message); } }}>Verify pass</Cta>
+            <Cta disabled={busy || presentation.length < 20} onClick={async () => { try { setResult(await call('/api/public/passes/verify', { presentation })); } catch (e: any) { setError(e.message); } }}>Verify pass</Cta>
           </div>
         </section>
       </div>

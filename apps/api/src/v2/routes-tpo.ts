@@ -63,11 +63,12 @@ export function registerTpoRoutes(r: Router, deps: { judgeName: string; mailer: 
       }),
     }));
 
-    // KPI inputs
+    // KPI inputs (dept_coordinator sees only their department's cohort metrics)
+    const scope = deptScope(ctx);
     const opted = students.length;
-    const placed = (await sql.query<any>(`SELECT count(DISTINCT so.student_id)::int AS n FROM student_outcomes so WHERE so.outcome_type = 'placed'`)).rows[0].n
-      + (await sql.query<any>(`SELECT count(DISTINCT a.student_id)::int AS n FROM applications a WHERE a.stage = 'offer_accepted'
-          AND NOT EXISTS (SELECT 1 FROM student_outcomes o WHERE o.student_id = a.student_id AND o.outcome_type = 'placed')`)).rows[0].n;
+    const placed = (await sql.query<any>(`SELECT count(DISTINCT so.student_id)::int AS n FROM student_outcomes so JOIN students s ON s.id = so.student_id WHERE so.outcome_type = 'placed' AND ${scope.clause}`, scope.params)).rows[0].n
+      + (await sql.query<any>(`SELECT count(DISTINCT a.student_id)::int AS n FROM applications a JOIN students s ON s.id = a.student_id WHERE a.stage = 'offer_accepted' AND ${scope.clause}
+          AND NOT EXISTS (SELECT 1 FROM student_outcomes o WHERE o.student_id = a.student_id AND o.outcome_type = 'placed')`, scope.params)).rows[0].n;
     let required = 0, verifiedReq = 0;
     for (const s of students) for (const slug of BRANCH_CORE_SKILLS[s.branch] ?? []) {
       required++;
@@ -75,12 +76,13 @@ export function registerTpoRoutes(r: Router, deps: { judgeName: string; mailer: 
     }
     const gapStart = (await sql.query<any>(`SELECT taken_at FROM kpi_snapshots ORDER BY taken_at LIMIT 1`)).rows[0]?.taken_at ?? new Date(Date.now() - 60 * 86_400_000);
     // A gap is closed when a skill gained a passed verification after the baseline snapshot.
-    const closed = (await sql.query<any>(`SELECT count(DISTINCT ss.id)::int AS n FROM student_skills ss JOIN verification_sessions vs ON vs.id = ss.last_verification_id
-      WHERE ss.state = 'verified' AND vs.outcome = 'passed' AND vs.completed_at > $1`, [gapStart])).rows[0].n;
-    const funnel = (await sql.query<any>(`SELECT count(*) FILTER (WHERE stage IN ('shortlisted','interview_scheduled','offered','offer_accepted','offer_declined'))::int AS sl,
-      count(*) FILTER (WHERE stage IN ('offered','offer_accepted','offer_declined'))::int AS off FROM applications`)).rows[0];
+    const closedScope = ctx.role === 'dept_coordinator' && ctx.departmentId ? { clause: 's.department_id = $2', params: [gapStart, ctx.departmentId] } : { clause: 'TRUE', params: [gapStart] };
+    const closed = (await sql.query<any>(`SELECT count(DISTINCT ss.id)::int AS n FROM student_skills ss JOIN verification_sessions vs ON vs.id = ss.last_verification_id JOIN students s ON s.id = ss.student_id
+      WHERE ss.state = 'verified' AND vs.outcome = 'passed' AND vs.completed_at > $1 AND ${closedScope.clause}`, closedScope.params)).rows[0].n;
+    const funnel = (await sql.query<any>(`SELECT count(*) FILTER (WHERE a.stage IN ('shortlisted','interview_scheduled','offered','offer_accepted','offer_declined'))::int AS sl,
+      count(*) FILTER (WHERE a.stage IN ('offered','offer_accepted','offer_declined'))::int AS off FROM applications a JOIN students s ON s.id = a.student_id WHERE ${scope.clause}`, scope.params)).rows[0];
     const tts = (await sql.query<any>(`SELECT d.id, EXTRACT(EPOCH FROM (min(e.occurred_at) - d.created_at)) / 86400 AS days FROM drives d
-      JOIN applications a ON a.drive_id = d.id JOIN application_events e ON e.application_id = a.id AND e.to_stage = 'shortlisted' GROUP BY d.id, d.created_at`)).rows;
+      JOIN applications a ON a.drive_id = d.id JOIN students s ON s.id = a.student_id JOIN application_events e ON e.application_id = a.id AND e.to_stage = 'shortlisted' WHERE ${scope.clause} GROUP BY d.id, d.created_at`, scope.params)).rows;
     const rec = (await sql.query<any>(`SELECT
         (SELECT count(*)::int FROM audit_events WHERE action = 'EVIDENCE_CARD_VIEWED') AS cards,
         (SELECT count(*)::int FROM recruiter_feedback) AS feedback,
@@ -139,9 +141,10 @@ export function registerTpoRoutes(r: Router, deps: { judgeName: string; mailer: 
     return toCsv(rows);
   }, { raw: true });
 
-  r.get('/api/v2/tpo/interventions', O, async ({ sql }) => {
+  r.get('/api/v2/tpo/interventions', O, async ({ ctx, sql }) => {
     const drives = await driveContexts(sql);
-    const ids = (await sql.query<{ id: string }>(`SELECT id FROM students`)).rows.map(x => x.id);
+    const scope = deptScope(ctx);
+    const ids = (await sql.query<{ id: string }>(`SELECT id FROM students s WHERE ${scope.clause}`, scope.params)).rows.map(x => x.id);
     const snaps = [...(await academicSnapshots(sql, ids)).values()];
     return { ranking: ProofPath.rankInterventions(snaps, drives).slice(0, 8), drives: drives.length, students: snaps.length,
       method: 'For each skill, we check the published rules again as if every student who is held back by it had reached the required level.' };
@@ -463,8 +466,9 @@ export function registerTpoRoutes(r: Router, deps: { judgeName: string; mailer: 
         return { ...a, score: Math.round(n * 10) / 10, reviewedBy: 'person' };
       });
       total = Math.round(revised.reduce((s, x) => s + x.score, 0) * 10) / 10;
-      if (total !== Number(q.previous_score)) {
-        status = 'revised';
+      const changed = revised.some((a, i) => a.score !== answers[i].score);
+      if (changed) {
+        status = total !== Number(q.previous_score) ? 'revised' : 'kept';
         await sql.query(`UPDATE mock_round_results SET score = $2, details = $3 WHERE attempt_id = $1 AND round = 'interview'`,
           [q.attempt_id, total, JSON.stringify({ ...res.details, answers: revised, reviewed: { note, from: Number(q.previous_score), to: total } })]);
         const rounds = (await sql.query<any>(`SELECT round, details FROM mock_round_results WHERE attempt_id = $1`, [q.attempt_id])).rows;
@@ -715,9 +719,9 @@ export function registerTpoRoutes(r: Router, deps: { judgeName: string; mailer: 
   r.post('/api/v2/tpo/fairness/flag', O, async ({ ctx, sql, body }) => {
     const id = randomUUID();
     await sql.query(`INSERT INTO fairness_reviews (id, drive_id, dimension, stage, rule_version_id, highest_selection_rate, group_metrics, adverse_impact_detected, reviewed_by, status, notes)
-      SELECT $1, d.id, $3, $4, d.rule_version_id, $5, $6, TRUE, $7, $8, $9 FROM drives d WHERE d.id = $2`,
+      SELECT $1, d.id, $3, $4, d.rule_version_id, $5, $6, $10, $7, $8, $9 FROM drives d WHERE d.id = $2`,
       [id, requireUuid(body.driveId, 'driveId'), body.dimension, body.stage ?? 'eligibility', Number(body.highestSelectionRate ?? 0), JSON.stringify(body.groups ?? {}), await membershipId(sql, ctx),
-        body.status === 'cleared' ? 'cleared' : 'flagged_for_hearing', requireString(body.notes, 'notes', 5, 2000)]);
+        body.status === 'cleared' ? 'cleared' : 'flagged_for_hearing', requireString(body.notes, 'notes', 5, 2000), Boolean(body.adverseImpactDetected)]);
     await audit(sql, ctx, 'FAIRNESS_REVIEWED', 'fairness_review', id, { dimension: body.dimension, stage: body.stage, status: body.status });
     return { id };
   });
@@ -867,7 +871,7 @@ export function registerTpoRoutes(r: Router, deps: { judgeName: string; mailer: 
       await sql.query(`DELETE FROM project_kits WHERE student_id = $1`, [q.student_id]);
       removed = (await sql.query<any>(`SELECT erase_student_data($1) AS r`, [q.student_id])).rows[0].r;
     }
-    await sql.query(`UPDATE data_requests SET status = $2::varchar, completed_at = now(), exception_note = CASE WHEN $2::varchar = 'rejected' THEN $3::text ELSE NULL END WHERE id = $1`, [q.id, body.action === 'complete' ? 'completed' : 'rejected', note]);
+    await sql.query(`UPDATE data_requests SET status = $2::varchar, completed_at = now(), exception_note = $3::text WHERE id = $1`, [q.id, body.action === 'complete' ? 'completed' : 'rejected', note || null]);
     await audit(sql, ctx, 'DATA_REQUEST_CLOSED', 'data_request', q.id, { type: q.type, action: body.action, removed });
     return { status: body.action === 'complete' ? 'completed' : 'rejected', removed };
   });
@@ -890,6 +894,14 @@ export function registerTpoRoutes(r: Router, deps: { judgeName: string; mailer: 
     }
     const scores = body.rubricScores && typeof body.rubricScores === 'object' ? Object.fromEntries(Object.entries(body.rubricScores).map(([k, v]) => [k, Math.max(1, Math.min(3, Number(v) || 1))])) : {};
     const attest = body.decision === 'attest';
+    if (attest) {
+      const scoreValues = Object.values(scores);
+      const mean = scoreValues.length ? scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length : 0;
+      if (mean < 2) {
+        throw new HttpError(400, 'Rubric average must be at least 2.0 out of 3 to award Level 3 Verified proof. Raise scores or choose "Accept as evidence only".');
+      }
+      requireString(body.scope, 'scope', 10, 1000);
+    }
     // Accept the submission itself, then (optionally) attest it against the rubric.
     await sql.query(`UPDATE evidence_items SET status = 'accepted', accepted_by = $2, accepted_at = now(), valid_until = now() + interval '365 days', reviewed_by = $2, review_note = $3 WHERE id = $1`,
       [e.id, mid, typeof body.note === 'string' ? body.note.slice(0, 1000) : null]);
