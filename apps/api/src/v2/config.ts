@@ -1,4 +1,4 @@
-import { KeyObject, randomBytes } from 'crypto';
+import { KeyObject, createHash, randomBytes } from 'crypto';
 
 /** Roles offered in the mock drive and the coding problems each one samples from (one per language). */
 export const MOCK_ROLES: Record<string, { problems: string[]; languages: ('javascript' | 'sql')[] }> = {
@@ -27,6 +27,12 @@ export interface IssuerConfig {
   publicKeyPem: string;
   /** Base URL of the public verification page, e.g. https://pramaan.example/verify */
   verifyBaseUrl: string;
+}
+
+/** Key id for issuer_keys (VARCHAR(80)), fingerprinted by public key so rotated seeds never collide with stale rows. */
+export function orgIssuerKeyId(orgId: string, publicKeyPem: string): string {
+  const fp = createHash('sha256').update(publicKeyPem).digest('hex').slice(0, 16);
+  return `urn:pramaan:issuer:${orgId}#${fp}`;
 }
 
 export interface ExternalProfileCheck {

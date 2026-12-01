@@ -4,7 +4,7 @@ import { issueSdJwt, verifySdJwt } from '@pramaan/domain';
 import { EligibilityRuleSpecSchema } from '@pramaan/contracts';
 import { Router, HttpError, requireUuid, one } from './http.js';
 import { Db } from './db.js';
-import { IssuerConfig } from './config.js';
+import { IssuerConfig, orgIssuerKeyId } from './config.js';
 import { studentForUser, displayName } from './services.js';
 import { audit } from './audit.js';
 
@@ -66,7 +66,7 @@ export function registerPassRoutes(r: Router, app: FastifyInstance, db: Db, issu
       cgpa: dec.input_snapshot.cgpa,
     };
     const passId = randomUUID();
-    const keyId = `urn:pramaan:issuer:${ctx.orgId}#key-1`;
+    const keyId = orgIssuerKeyId(ctx.orgId, issuer.publicKeyPem);
     await sql.query(`INSERT INTO issuer_keys (id, org_id, public_key_pem) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING`, [keyId, ctx.orgId, issuer.publicKeyPem]);
     const exp = Math.floor(Date.now() / 1000) + PASS_DAYS * 86_400;
     const { sdJwt } = issueSdJwt({

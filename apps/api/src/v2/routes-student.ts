@@ -10,7 +10,7 @@ import { audit } from './audit.js';
 import { scoreAnswer, CoverageJudge } from './interview-judge.js';
 import { signalsFromFiles } from './github-evidence.js';
 import { studentForUser, awardProof, academicSnapshot, driveContexts, reevaluateStudent, sha256, displayName, AwardResult } from './services.js';
-import { MOCK_ROLES, ExternalProfileAdapter, IssuerConfig, newToken } from './config.js';
+import { MOCK_ROLES, ExternalProfileAdapter, IssuerConfig, newToken, orgIssuerKeyId } from './config.js';
 import { Db } from './db.js';
 
 export interface StudentDeps {
@@ -875,7 +875,7 @@ export function registerStudentRoutes(r: Router, deps: StudentDeps) {
     if (ss.state !== 'verified') throw new HttpError(409, 'Only Verified skills can be issued as a credential.');
     const esco = (await sql.query<any>(`SELECT code FROM skill_mappings WHERE skill_id = $1 AND framework = 'ESCO' AND status = 'confirmed' LIMIT 1`, [ss.skill_id])).rows[0]?.code ?? null;
     const ev = await sql.query<any>(`SELECT e.id, e.kind, e.description FROM skill_evidence se JOIN evidence_items e ON e.id = se.evidence_id WHERE se.student_skill_id = $1 AND e.status = 'accepted' ORDER BY e.created_at DESC LIMIT 5`, [ss.id]);
-    const keyId = `urn:pramaan:issuer:${ctx.orgId}#key-1`;
+    const keyId = orgIssuerKeyId(ctx.orgId, deps.issuer.publicKeyPem);
     await sql.query(`INSERT INTO issuer_keys (id, org_id, public_key_pem) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING`, [keyId, ctx.orgId, deps.issuer.publicKeyPem]);
     const id = randomUUID();
     const payload = buildOpenBadge({

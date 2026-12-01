@@ -81,4 +81,23 @@ describe('Eligibility Pass', () => {
     const r = await post('/api/v2/student/passes', { driveId: other, holderJwk }, token);
     expect([404, 409]).toContain(r.status);
   });
+
+  it('rotated issuer seed does not collide with an older #key-1 public key row', async () => {
+    const orgId = (await demo.db.admin.query<any>(`SELECT org_id FROM drives WHERE id = $1`, [driveId])).rows[0].org_id;
+    const staleKey = generateKeyPairSync('ed25519', { publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+    const staleId = `urn:pramaan:issuer:${orgId}#key-1`;
+    await demo.db.admin.query(
+      `INSERT INTO issuer_keys (id, org_id, public_key_pem) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
+      [staleId, orgId, staleKey.publicKey]);
+
+    const issued = await post('/api/v2/student/passes', { driveId, holderJwk }, token);
+    expect(issued.status).toBe(200);
+    const stored = (await demo.db.admin.query<any>(`SELECT issuer_key_id FROM eligibility_passes WHERE id = $1`, [issued.body.id])).rows[0];
+    expect(stored.issuer_key_id).not.toBe(staleId);
+
+    const v = await post('/api/public/passes/verify', { presentation: await freshPresentation(issued.body.sdJwt, ['name']) });
+    expect(v.body.valid).toBe(true);
+    const preserved = (await demo.db.admin.query<any>(`SELECT public_key_pem FROM issuer_keys WHERE id = $1`, [staleId])).rows[0];
+    expect(preserved.public_key_pem).toBe(staleKey.publicKey);
+  });
 });
